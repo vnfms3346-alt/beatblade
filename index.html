@@ -3962,7 +3962,7 @@ function useSpecial(){
     const x=G.lmx,y=G.lmy,len=Math.hypot(x,y);
     dir=len?{x:x/len,y:y/len}:{x:1,y:0};/* 1.14.6.9 이동 기록이 없을 일은 없지만 0 나누기 방지 — 조준으로 바뀐 G.face 는 쓰지 않음 */
   }
-  G.spRun=()=>spBody(id,m,vis,pn,dir);G.iT=Math.max(G.iT,.3)}
+  G.spRun=()=>spBody(id,m,vis,dir);G.iT=Math.max(G.iT,.3)}
 // 같은 시전에서 같은 보스에게 한 번만, 기존 필살기 배율을 적용한다.
 function spBossBonus(f,amount,hit,id){
   if(!BIG(f)||f.dead||f.st==='abyssIntro'||hit.has(f))return;
@@ -3971,13 +3971,13 @@ function spBossBonus(f,amount,hit,id){
   const x=f.x,y=foeCY(f),c=HC[id]||FEEL_LIGHT[id];
   fxEnt(.16,(sx,sy,e)=>star4(sx(x),sy(y),(12-5*e)*U,c,.75*(1-e),0));
 }
-function spBody(id,m,vis,pn,dir){
+function spBody(id,m,vis,dir){
   const bossBonusHit=new Set();
   const ov=(o)=>addEnt(Object.assign({k:'sp',t:0,ov:true},o));const ents0=new Set(G.ents);
   feelSource=FEEL_FX[id]?0:2;
   if(SPX[id])SPX[id](m,vis,ov,dir);
-  if(id==='nid'){G.atkAnim={a:'jump',t0:pn,sp:1};/* 1.13.10.0 새 SD: 뛰어올라 눈보라 → 착지 뒤 말하기 */const run=G;setTimeout(()=>{if(G===run&&!run.over&&!run.paused&&!run.choosing&&!run.cut){G.atkAnim={a:'talk',t0:performance.now(),sp:1};wordPop(G.x,G.y-150,'꽁꽁 얼었다냥!','#bfe6ff',20,1.2,0)}},1300);finishSpecial(()=>{for(const f of G.foes)if(vis(f))hurtFoe(f,48*m,0,0,{frz:2.6,kind:'ice'});});
-    ov({upd(dt){this.t+=dt;if(this.t<1.2&&Math.random()<.9)for(let i=0;i<3;i++)emit(G.x+(Math.random()-.5)*W/U,G.y-H/U/2-20,1,{type:'flake',c:'#ffffff',a:Math.PI/2+.3,spread:.3,sp:240,life:1.6,s:4+Math.random()*4,drag:.3,vr:3});return this.t<1.6},
+  if(id==='nid'){G.atkAnim={a:'jump',t0:performance.now(),sp:1};/* 컷인이 끝난 뒤 뛰어오르고, 눈보라 진행 시간으로 착지 대사를 맞춘다. */finishSpecial(()=>{for(const f of G.foes)if(vis(f))hurtFoe(f,48*m,0,0,{frz:2.6,kind:'ice'});});
+    ov({upd(dt){const before=this.t;this.t+=dt;if(!G.over&&before<1.3&&this.t>=1.3){G.atkAnim={a:'talk',t0:performance.now(),sp:1};wordPop(G.x,G.y-150,'꽁꽁 얼었다냥!','#bfe6ff',20,1.2,0)}if(this.t<1.2&&Math.random()<.9)for(let i=0;i<3;i++)emit(G.x+(Math.random()-.5)*W/U,G.y-H/U/2-20,1,{type:'flake',c:'#ffffff',a:Math.PI/2+.3,spread:.3,sp:240,life:1.6,s:4+Math.random()*4,drag:.3,vr:3});return this.t<1.6},
       drw(){const a=Math.max(0,1-this.t/.5);ctx.fillStyle=rgba('#e8f6ff',.55*a);ctx.fillRect(0,0,W,H);const x=W/2,y=H/2;for(let i=0;i<6;i++)taper(x,y,x+Math.cos(i*1.047+this.t)*Math.max(W,H)*.6,y+Math.sin(i*1.047+this.t)*Math.max(W,H)*.6,6,'#ffffff',.5*a)}});sfx.snow(ac.currentTime)}
   if(id==='knight'){const R=400;finishSpecial(()=>{inCircle(G.x,heroCY(),R,f=>hurtFoe(f,70*m,0,0));});
     ov({upd(dt){this.t+=dt;return this.t<1},drw(sx,sy){const x=sx(G.x),y=sy(heroCY()),e=this.t,a=1-Math.max(0,(e-.5)/.5);ctx.globalCompositeOperation='lighter';glow(x,y-70*U,150*U,'#9fc3ff',.45*a);ctx.fillStyle=rgba('#f4f8ff',.9*a);ctx.beginPath();ctx.arc(x,y-70*U,44*U,0,7);ctx.arc(x+16*U,y-80*U,38*U,0,7,true);ctx.fill('evenodd');
@@ -5224,10 +5224,10 @@ $('skipBtn').onclick=()=>{if(!G||!G.choosing)return;G.hp=Math.min(G.maxHp,G.hp+5
 
 /* ---------- end ---------- */
 function fmt(t){t=Math.floor(t);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
-function winGame(){if(G.over)return;G.over=true;G.coinsRun+=Math.round(15*({easy:.7,normal:1,hard:1.4,hell:2}[DIFF]||1));toast(RN(G.bossSpr)+' 격파',1500);const run=G;syncCutVideo(false,0);setTimeout(()=>{if(G===run&&run.over)endScreen(true)},1600)}
-function loseGame(){if(G.over)return;G.over=true;const run=G;syncCutVideo(false,0);
+function winGame(){if(G.over)return;G.over=true;G.coinsRun+=Math.round(15*({easy:.7,normal:1,hard:1.4,hell:2}[DIFF]||1));toast(RN(G.bossSpr)+' 격파',1500);const run=G;clearCut();setTimeout(()=>{if(G===run&&run.over)endScreen(true)},1600)}
+function loseGame(){if(G.over)return;G.over=true;const run=G;clearCut();
   const faint=run.skin==='claude'?SPR.claude.anims.faint:null;
-  if(faint){clearCut();run.atkAnim={a:'faint',t0:performance.now(),face:run.atkAnim?.face||run.face}}
+  if(faint)run.atkAnim={a:'faint',t0:performance.now(),face:run.atkAnim?.face||run.face};
   setTimeout(()=>{if(G===run&&run.over)endScreen(false)},faint?spriteFrameMs(faint,faint.f.length):900)}
 function endScreen(win){
   clearCut();
@@ -5248,7 +5248,7 @@ const keys={};const joy={on:false,sx:0,sy:0,x:0,y:0,id:null};
 addEventListener('keydown',e=>{
   if(G&&G.choosing&&/^Digit[1-5]$/.test(e.code)){const k=G.cardKeys[+e.code.slice(5)-1];if(k)choose(k);return}
   if(G&&G.choosing&&e.code==='KeyR'){$('rerollBtn').click();return}
-  if(e.code==='Escape'||e.code==='KeyP'){if(G&&G.paused)resume();else pause();e.preventDefault();return}
+  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat){if(G&&G.paused)resume();else pause()}e.preventDefault();return}
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)useSpecial();return}
   if(/^(Arrow|Key[WASD])/.test(e.code)){keys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()}
 });
@@ -5633,11 +5633,11 @@ function clearCut(){
   syncCutVideo(false,0);if(G){G.cut=null;G.spRun=null}
   INCUT=false;document.body.classList.remove('incut');
 }
-function drawCutGif(c,t){const g=CUTGIF[c.gif],col=HC[c.id]||'#ffffff',k=H/540,cl=(x,a,b)=>Math.max(a,Math.min(b,x)),ease=x=>x*x;
+function drawCutGif(c,t,fullVideo){const g=CUTGIF[c.gif],col=HC[c.id]||'#ffffff',k=H/540,cl=(x,a,b)=>Math.max(a,Math.min(b,x)),ease=x=>x*x;
   const nameAt=(x,y,fs,al,rot)=>{ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.globalAlpha=al;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`800 ${fs}px ${FD}`;ctx.lineJoin='round';ctx.lineWidth=fs*.22;ctx.strokeStyle='rgba(6,6,12,.92)';ctx.strokeText(c.name,0,0);ctx.lineWidth=fs*.09;ctx.strokeStyle=rgba(col,.95);ctx.strokeText(c.name,0,0);ctx.fillStyle='#ffffff';ctx.fillText(c.name,0,0);if(g.en){/* 1.13.16.14 영문 기술명(세레나 LUNAR SLASH) — 이름 위에 은빛 자간 넓게 */ctx.save();ctx.font=`900 ${Math.round(fs*.42)}px ${FD}`;try{ctx.letterSpacing=Math.round(fs*.12)+'px'}catch(_){}ctx.lineWidth=fs*.09;ctx.strokeStyle='rgba(6,6,12,.9)';ctx.strokeText(g.en,0,-fs*.78);ctx.fillStyle='#d8e6ff';ctx.fillText(g.en,0,-fs*.78);ctx.restore()}ctx.font=`800 ${Math.round(fs*.38)}px ${FN}`;ctx.lineWidth=fs*.16;ctx.strokeStyle='rgba(6,6,12,.95)';/* 1.14.7.2 공구 스킨 이름 표시 */{const caption=RN(cutSkin(c.id))+'  ·  필살기';/* 1.14.7.6 caption 정의 빠져 컷인 멈춤 고침 */ctx.strokeText(caption,0,fs*.86);ctx.fillStyle='#fff4d6';ctx.fillText(caption,0,fs*.86)}/* 1.14.6.5 잘 보이게: 크게·굵게·검은 테두리 */ctx.restore();ctx.globalAlpha=1};
   const flash=a=>{if(a>0){ctx.fillStyle=`rgba(255,250,235,${a})`;ctx.fillRect(0,0,W,H)}};
   if(g.mode==='vid'){/* 1.13.16.8 영상 필살기 컷인(다미로 경화수월 · 세레나). 영상은 미리 속도를 당기고 늦춰 박자감 있게 편집(전반은 빠르게, 칼을 뽑고 빛이 터지는 순간은 천천히). 화면 위 효과는 영상 시간표에 맞춤: beats=두근(확대·흔들림·번쩍임·집중선), burst=빛 폭발(색 섬광·충격파·빛줄기), 끝나면 살짝 커지며 사라짐 */
-    const v=cgV(g.v,2),T=g.T,vOk=v&&(c.videoFallback||c.videoStarted&&!v.seeking&&!(v.ended&&t<T-.2))/* 1.14.6.22 되감기 전·중의 지난 영상 마지막 장면은 안 그림 */,c2=g.c2||col,tIn=cl(t/.16,0,1),tOut=cl((t-T)/.2,0,1),bk=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+    const v=fullVideo||cgV(g.v,2),T=g.T,vOk=v&&(c.videoFallback||c.videoStarted&&!v.seeking&&!(v.ended&&t<T-.2))/* 1.14.6.22 되감기 전·중의 지난 영상 마지막 장면은 안 그림 */,c2=g.c2||col,tIn=cl(t/.16,0,1),tOut=cl((t-T)/.2,0,1),bk=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
     if(g.full&&v){
       const pw=Math.min(W,H*v.videoWidth/v.videoHeight),ph=pw*v.videoHeight/v.videoWidth;
       ctx.save();ctx.globalAlpha=1-tOut;ctx.fillStyle='#05070d';ctx.fillRect(0,0,W,H);
@@ -5745,7 +5745,7 @@ function drawCutArt(c,t){/* 1.11.0.0 전신 컷인: 어둠 → 비스듬한 색 
   /* 이름이 꽂히는 순간 섬광 */
   const fl=t>.16&&t<.34?1-(t-.16)/.18:0;if(fl>0){ctx.globalCompositeOperation='lighter';ctx.fillStyle=rgba(col,.22*fl);ctx.fillRect(0,0,W,H);ctx.fillStyle=`rgba(255,255,255,${.18*fl})`;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over'}
   ctx.globalAlpha=1}
-function drawCutin(){const c=G.cut;{const on=!!c;if(on!==INCUT){INCUT=on;document.body.classList.toggle('incut',on)}}if(!c)return;const t=c.t;if(c.gif&&(CUTGIF[c.gif].mode==='vid'?cgV(CUTGIF[c.gif].v,2):cutGifOk(c.gif))){drawCutGif(c,t);return}if(c.art&&cutArt(c.art)){drawCutArt(c,t);return}
+function drawCutin(fullVideo){const c=G.cut;{const on=!!c;if(on!==INCUT){INCUT=on;document.body.classList.toggle('incut',on)}}if(!c)return;const t=c.t;if(c.gif&&(CUTGIF[c.gif].mode==='vid'?(fullVideo||cgV(CUTGIF[c.gif].v,2)):cutGifOk(c.gif))){drawCutGif(c,t,fullVideo);return}if(c.art&&cutArt(c.art)){drawCutArt(c,t);return}
   const inE=1-(1-Math.min(1,t/.16))**3,a=1-Math.max(0,(t-(CUT_T-.22))/.22),col=HC[c.id]||'#ffffff',ld=cutLD(c.sk||c.id),bh=Math.min(H*.28,180)*(ld?1.3:1),cy=H*(ld?.27:.24);
   ctx.save();ctx.fillStyle=`rgba(5,8,12,${.3*a})`;ctx.fillRect(0,0,W,H);
   ctx.translate(W/2,cy);ctx.rotate(-.07);const bw=W*1.5*inE;ctx.fillStyle=rgba('#0d1218',.9*a);ctx.fillRect(-W*.75,-bh/2,bw,bh);ctx.fillStyle=rgba(col,.9*a);ctx.fillRect(-W*.75,-bh/2-4,bw,4);ctx.fillRect(-W*.75,bh/2,bw,4);
@@ -5755,7 +5755,7 @@ function drawCutin(){const c=G.cut;{const on=!!c;if(on!==INCUT){INCUT=on;documen
   const sc=bh*1.45/SPR_T,hx=W*.27-(1-inE)*W*.5+t*24;if(ld){/* 얼굴이 띠 왼쪽 1/4쯤에 오게, 천천히 밀려 들어옴 */const ih=bh*1.5,iw=ih*ld.naturalWidth/ld.naturalHeight,ix=Math.max(W*.26,iw*.42)-iw*.5-(1-inE)*W*.5+t*18;ctx.globalAlpha=a;ctx.drawImage(ld,ix,cy-bh/2-ih*.07+ (W/2-ix-iw/2)*.07,iw,ih);ctx.globalAlpha=1}else drawSpr(c.sk||c.id,ROSTER[c.sk||c.id].a2,Math.floor(t*10),hx,cy+bh*.62,sc,1,{alpha:a});ctx.restore();
   const tx=(ld?Math.min(W*.62,W-Math.min(48,W/13)*4.6):W*.46)+(1-inE)*W*.35,fs=Math.round(Math.min(48,W/13));ctx.save();ctx.globalAlpha=a;ctx.textAlign='left';ctx.textBaseline='middle';ctx.font=`800 ${fs}px ${FD}`;ctx.lineJoin='round';const ty=ld?cy+bh*.2:cy-10;ctx.lineWidth=Math.max(6,fs*.2);ctx.strokeStyle='rgba(6,4,8,.92)';ctx.strokeText(c.name,tx,ty);ctx.lineWidth=Math.max(3,fs*.08);ctx.strokeStyle=rgba(col,.95);/* 1.14.6.5 이름 검은 테두리를 항상 */ctx.strokeText(c.name,tx,ty);ctx.fillStyle='#ffffff';ctx.fillText(c.name,tx,ty);
   ctx.font=`800 ${Math.round(fs*.4)}px ${FN}`;{const sy=(ld?cy+bh*.2+10:cy)+fs*.68,caption=RN(cutSkin(c.id))+'  ·  필살기';ctx.lineWidth=Math.max(4,fs*.14);ctx.strokeStyle='rgba(6,4,8,.92)';ctx.strokeText(RN(cutSkin(c.id))+'  ·  필살기',tx+3,sy);ctx.fillStyle='#fff4d6';ctx.fillText(RN(cutSkin(c.id))+'  ·  필살기',tx+3,sy)}/* 1.14.6.5 잘 보이게 */ctx.restore();ctx.globalAlpha=1}
-let FR_LAST=0;function frame(pn){
+const CUT_EMPTY_CLIP=new Path2D(); let FR_LAST=0;function frame(pn){
   requestAnimationFrame(frame);SPRB=0;
   {/* 1.8.7.5 모바일: 120Hz 화면에서도 60fps로만 그리고, 일시정지·레벨업 선택 중에는 20fps로 낮춰 발열·배터리 절약 */const idle=G&&(G.paused||G.choosing||G.over);/* 1.13.16.17 처음 화면(배경 숲만 흐름)은 폰에서 30fps, 오프닝 영상이 떠 있는 동안은 그리지 않음 */if(!G&&document.getElementById('splash'))return;const gap=idle?48:!G?(MOBILE?32:15.5):15.5;if((MOBILE||idle||!G)&&pn-FR_LAST<gap)return;FR_LAST=pn}
   const rawMs=pn-last,rdt=Math.max(0,Math.min(.05,rawMs/1000));last=pn;if(G&&!G.paused&&!G.choosing&&!G.over&&rawMs>0&&rawMs<1500)perfTick(Math.min(rawMs,120));
@@ -5814,23 +5814,23 @@ let FR_LAST=0;function frame(pn){
     for(const f of G.foes)if(!f.dead&&!BIG(f)){foeCollide(f,dt);if(f.lpx!=null){const vx=(f.x-f.lpx)/Math.max(dt,1e-3);f.vxs=(f.vxs||0)*.82+vx*.18;const busy=f.charge||f.st!=='move'||f.frz>0;if(!busy&&!f.back&&Math.abs(f.vxs)>18)f.face=Math.sign(f.vxs)}f.lpx=f.x} // 실제로 움직인 방향(밀림·우회 포함)을 바라봄
     }
     /* 1.14.6.8 컷인 중 회전검 피해와 엔티티 갱신을 멈춘다. */
-    if(dt>0){
+    if(dt>0&&!G.over){
     // orbit swords
     if(L('orbit')){const lv=L('orbit'),n=lv,R=72*(lv>=4?1.15:1)*areaMul(),dmg=8*(lv>=5?1.56:lv>=3?1.2:1)*dmgMul();G.orbR=R;G.orbA+=2.6*dt;G.orbs=[];
       for(let i=0;i<n;i++){const a=G.orbA+i*Math.PI*2/n,ox=G.x+Math.cos(a)*R,oy=heroCY()+Math.sin(a)*R*.8;G.orbs.push([ox,oy,a]);
         inCircle(ox,oy,8,f=>{if(f.hitCD>pn)return;f.hitCD=pn+450;hurtFoe(f,dmg,Math.cos(a)*80,Math.sin(a)*80)})}}else G.orbs=null;
     // entities
-    {/* 1.9.0.1 버그 수정: 이펙트가 갱신 도중 새 이펙트를 만들면(가희 평타 등) 사라지던 문제 — 도중에 추가된 것도 보존 */const E=G.ents,n=E.length,keep=E.filter(e=>updateEnt(e,dt));if(G.ents===E){for(let i=n;i<E.length;i++)keep.push(E[i]);G.ents=keep}}
+    {/* 1.9.0.1 버그 수정: 이펙트가 갱신 도중 새 이펙트를 만들면(가희 평타 등) 사라지던 문제 — 도중에 추가된 것도 보존 */const E=G.ents,n=E.length,keep=E.filter(e=>G.over||updateEnt(e,dt));if(G.ents===E){for(let i=n;i<E.length;i++)keep.push(E[i]);G.ents=keep}}
     }
     // enemy bolts
     if(G.heroId==='damiroK'){
       if(G.moving||(G.atkAnim&&G.atkAnim.a!=='blow_kiss'))G.kyIdleT=0;
       else if(dt&&(G.kyIdleT=(G.kyIdleT||0)+dt)>=3){G.kyIdleT=0;G.atkAnim={a:'blow_kiss',t0:performance.now(),sp:1}}
     }
-    if(dt&&!combatHeld()){const hb=heroHB(),hy=G.y-hb.cy;for(const b of G.eb){const x=b.x,y=b.y,t=Math.min(dt,Math.max(0,4-b.t));b.t+=dt;b.x+=Math.cos(b.a)*b.sp*t;b.y+=Math.sin(b.a)*b.sp*t;if(t>0&&inSweep(x,y,b.x,b.y,G.x,hy,b.r+hb.r)){b.t=99;hurtHero(b.dmg,b.kind==='bb'?'bbolt':'bolt',b.owner)}}
+    if(dt&&!G.over&&!combatHeld()){const hb=heroHB(),hy=G.y-hb.cy;for(const b of G.eb){const x=b.x,y=b.y,t=Math.min(dt,Math.max(0,4-b.t));b.t+=dt;b.x+=Math.cos(b.a)*b.sp*t;b.y+=Math.sin(b.a)*b.sp*t;if(t>0&&inSweep(x,y,b.x,b.y,G.x,hy,b.r+hb.r)){b.t=99;hurtHero(b.dmg,b.kind==='bb'?'bbolt':'bolt',b.owner)}}
     G.eb=G.eb.filter(b=>b.t<4);} /* 1.14.6.0 탄의 이동 경로 판정과 컷인 중 충돌·소모 정지 */
     stepParts(dt);
-    if(dt>0){
+    if(dt>0&&!G.over){/* 같은 프레임에 쓰러졌으면 바닥 보상을 수거하지 않는다. */
     // carrots
     const pr=72*(1+.3*L('magnet'))*(G.heroId==='violet'?1.4:1)*(G.upMag||1);
     for(const g of G.gems){const dx=G.x-g.x,dy=(G.y-16)-g.y,d=Math.hypot(dx,dy)||1;if(d<pr||g.pull){g.pull=1;g.t=(g.t||0)+dt;const v=Math.min(560,240+g.t*900);g.x+=dx/d*v*dt;g.y+=dy/d*v*dt}
@@ -5869,7 +5869,10 @@ let FR_LAST=0;function frame(pn){
     ox+=12*k*(.65*Math.sin(pn*.091)+.35*Math.sin(pn*.139));
     oy+=8*k*(.65*Math.sin(pn*.107)+.35*Math.sin(pn*.163));
   }
-  ctx.save();ctx.translate(ox,oy);
+  // 불투명한 전체 화면 컷인 아래에서는 월드 그리기의 상태 갱신만 유지한다.
+  const cut=G.cut,video=cut?.gif&&CUTGIF[cut.gif];
+  const fullVideo=video?.full&&cut.t<=video.T&&W*dpr>=cv.width&&H*dpr>=cv.height?cgV(video.v,2):null;
+  ctx.save();ctx.translate(ox,oy);if(fullVideo)ctx.clip(CUT_EMPTY_CLIP);
   if(MAPI.ready||MAPI.titleReady)drawMapGround(cx,cy);else drawGround(cx,cy,pn);
   const sx=x=>(x-cx)*U+W/2,sy=y=>(y-cy)*U+H/2;
   const clUltimate=G.heroId==='claude'&&!G.cut&&CLPX_IMAGES.ultimate&&imOk(CLPX_IMAGES.ultimate)
@@ -6037,7 +6040,7 @@ let FR_LAST=0;function frame(pn){
   const BB=G.boss&&!G.boss.dead?G.boss:G.mid&&!G.mid.dead?G.mid:null;
   if(BB){const b=BB,bx=sx(b.x),by=sy(b.y);if(!BOSS_WARN[b.st]&&!onRect(bx,by,0)){const a=Math.atan2(by-H/2,bx-W/2),r=Math.min(W,H)/2-30;ctx.fillStyle=C.ember;ctx.save();ctx.translate(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);ctx.rotate(a);ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-8,-7);ctx.lineTo(-8,7);ctx.fill();ctx.restore()} /* 1.14.6.0 보스 공격 화살표 중복 방지 */
     const bw=Math.min(420,W*.5),bxx=(W-bw)/2,byy=H-34;ctx.fillStyle='rgba(16,22,29,.8)';ctx.fillRect(bxx-2,byy-2,bw+4,10);ctx.fillStyle=b===G.boss?C.ember:'#e9c46a';ctx.fillRect(bxx,byy,bw*Math.max(0,b.hp/b.maxHp),6);ctx.font=`13px ${FD}`;ctx.fillStyle=C.paper;ctx.textAlign='center';ctx.fillText(RN(b.spr)+(b===G.boss?'':' · 중간 보스'),W/2,byy-12)}
-  drawCutin();
+  drawCutin(fullVideo);
   drawAbyssIntro();
   // HUD
   /* 1.9.3.2 최적화: HUD는 값이 바뀔 때만 DOM에 씀 (매 프레임 글자·스타일을 다시 써서 레이아웃이 다시 계산되던 것 제거). 1초마다 한 번은 전부 다시 맞춤 */
@@ -6675,7 +6678,7 @@ function showGal(){let d=$('galDlg');if(!d){d=document.createElement('dialog');d
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const gb=document.createElement('button');gb.type='button';gb.id='galBtn';gb.className='notesbtn';gb.textContent='🖼️ 일러스트';gb.onclick=()=>showGal();row.append(gb)})();
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const ab=document.createElement('button');ab.type='button';ab.id='achBtn';ab.className='notesbtn';ab.textContent='🏆 업적';ab.onclick=()=>showAch();row.append(ab);achBadge();setInterval(()=>{const o=$('titleOv');if(!document.hidden&&o&&!o.hidden)achBadge()},4000)/* 게임 중엔 안 돎 */})();
 /* 1.13.16.5 새 버전 알림: GitHub 페이지에서만, 작은 version.json을 3분마다(그리고 탭으로 돌아올 때) 확인해 이 화면보다 새 빌드가 있으면 처음 화면에 「새로고침」 띠를 띄움. 게임 중엔 안 띄우고 처음 화면으로 돌아오면 보여 줌 */
-const BUILD='20261129003746';
+const BUILD='20261129182509';
 /* 1.13.16.15 앱(PWA) · 1.13.16.16 버튼 항상 보이게: GitHub 주소면 서비스워커 등록 + 「📲 앱으로 설치」(크롬은 설치 창, 없으면 메뉴 안내, 아이폰은 Safari 공유 → 홈 화면에 추가 안내).
    카카오톡·네이버 등 앱 안 브라우저면 크롬(외부 브라우저)으로 열어 줌. Claude 페이지 등 다른 주소면 GitHub 주소를 새 창으로 열어 줌. 이미 앱으로 열었으면 버튼 없음 */
 (function(){const GH='https://vnfms3346-alt.github.io/beatblade/';const onGH=/github\.io$/.test(location.hostname);
