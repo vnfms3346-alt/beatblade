@@ -72,6 +72,9 @@ ul,ol{margin:0;padding-inline-start:1.35em}
 .home-hero h1{font:700 clamp(40px,5.2vw,78px)/1.12 var(--serif);letter-spacing:-.075em;color:var(--ink);margin:9px 0 8px}
 .home-hero p{color:var(--muted);max-width:45ch}
 .home-hero .actions{margin-top:23px}
+.home-hero-empty{min-height:0;margin-bottom:16px}
+.home-storage-note{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px;padding:4px 8px 4px 14px;border-left:2px solid var(--paper-line);color:var(--muted);font-size:.9rem}
+.home-storage-note button{flex:none}
 .home-grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(240px,1fr);gap:20px;align-items:start}
 .work-list{display:grid;gap:10px}
 .work-card{position:relative;display:flex;align-items:center;gap:12px;padding:13px 14px 13px 16px;background:var(--paper);border:1px solid var(--line);border-left:3px solid var(--paper-line);border-radius:6px;min-width:0}

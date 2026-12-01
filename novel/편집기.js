@@ -10,7 +10,8 @@
   const start = globalThis.NovelWorldStart || {entries:[],events:[]};
   const packageMode = document.documentElement.hasAttribute('data-package');
   const startEvent = start.events.find(row => row.id === 'basel_after_work');
-  const state = {data:M.makeData(startEvent), worldData:start, world:W.index(start), source:'시작 사본',
+  const initialWorldSource = start.entries.length ? '시작 사본' : '설정 연결 안 됨';
+  const state = {data:M.makeData(), worldData:start, world:W.index(start), source:initialWorldSource,
     view:'home', workId:'', sceneId:'', selected:'', loadedScene:'', collapsed:new Set(), mobileOverlay:'',
     side:!matchMedia('(max-width:960px)').matches, tree:false, panel:'memo', tab:'person',
     query:'', focus:false, modes:{chapter:'', episode:'chapter', limit:3000, print:'book'},
@@ -36,7 +37,7 @@
   let changeSequence = 0, journalSequence = 0;
   let externalDisk = null, checkingDisk = false, syncing = false;
   let syncStatus = {}, pendingSend = null;
-  let cloud, cloudDialogMode, assistantOwner = '', assistantTimer, localWorld = {data:start,source:'시작 사본'};
+  let cloud, cloudDialogMode, assistantOwner = '', assistantTimer, localWorld = {data:start,source:initialWorldSource};
   const hasRecovery = () => recoveries.length + emergencyRecords.length > 0;
   const hasManuscript = () => state.data.workspaceTouched || state.data.trash.length || state.data.works.some(w => !w.example);
   const syncCount = () => hasManuscript() ? S.changedCount(state.data,syncStatus.baseline) : 0;
@@ -557,6 +558,9 @@
       if (baseline !== null) {
         try { state.data = M.read(baseline); }
         catch (error) { migrationRaw = baseline; localError = localMessage(error); }
+      } else if (startEvent) {
+        // 기존 PC 파일 판처럼 예시를 미리 준비합니다. 파일을 읽지 못하면 열기 버튼에서 안내합니다.
+        try { state.data.works.push(M.makeExample(startEvent)); } catch {}
       }
       const records = await F.listJournals();
       const own = records.find(row => row.own);
@@ -583,7 +587,7 @@
     pendingSend = savedPending;
     if (dialog.open && dialog.dataset.mode === 'storage') storageDialog();
     if (dialog.open && dialog.dataset.mode === 'settings') settingsDialog();
-    if (state.source === '시작 사본' && cached?.entries && cached?.events) useWorld(cached,'최근 읽은 설정');
+    if (state.source === initialWorldSource && cached?.entries && cached?.events) useWorld(cached,'최근 읽은 설정');
     if (settingsLink?.handle && await settingsLink.handle.queryPermission({mode:'read'}).catch(()=>'prompt') === 'granted') {
       const data = await F.settings(settingsLink.handle).catch(() => null);
       if (data) useWorld(data,'연결한 세계 설정');
@@ -1546,6 +1550,16 @@
       (hasConflicts ? btn('recover-temp','이 창의 보조 원고 받기') : '') +
       (migrationRaw !== null ? btn('raw-backup','이전 원본 받기') : '') + '</div></section></div>',cancel(),'storage');
   }
+  function importManuscriptDialog() {
+    const folder = !mobile.matches && pickerAvailable() ?
+      '<p>원고 폴더가 있다면 그 폴더를 연결해서 불러올 수 있어요.</p>' +
+      '<div class="actions">' + btn('disk-pick','원고 폴더 연결') + '</div>' : '';
+    showDialog('다른 곳에서 쓰던 원고 가져오기','<div class="stack">' +
+      '<p>PC 파일 판이나 다른 브라우저에서 쓰던 원고는 그쪽의 <strong>저장과 복구 → 지금 원고 받기</strong>로 JSON 파일을 받으세요. 이곳에서 <strong>원고 JSON 열기</strong>를 눌러 받은 파일을 고르세요.</p>' +
+      '<div class="actions">' + btn('restore-file','원고 JSON 열기',{cls:'primary'}) + '</div>' + folder +
+      '<p>연동에 저장한 원고는 같은 계정으로 로그인해서 가져올 수 있어요.</p>' +
+      '<div class="actions">' + btn('cloud','연동 로그인') + '</div></div>',cancel(),'import-manuscript');
+  }
   function settingsDialog() {
     const file = btn('world-file','설정 파일 불러오기',{cls:'primary'});
     const folder = !mobile.matches && pickerAvailable() ? btn('world-pick','설정 폴더 연결') +
@@ -1618,7 +1632,7 @@
   }
   const tourSteps = [
     ['1 / 3 · 내 작품','홈에서 예시 작품을 열거나 새 작품을 만들어요. 왼쪽 원고 나무에서 권, 장, 장면을 차례로 만들 수 있어요.'],
-    ['2 / 3 · 쓰면서 설정 보기','가운데에 원고를 쓰고 오른쪽에서 인물과 세계 설정을 살펴보세요. 예시의 「가희」에 마우스를 올려 보면 카드가 열려요.'],
+    ['2 / 3 · 쓰면서 설정 보기','가운데에 원고를 써요. 세계 설정이 연결되어 있으면 밑줄 친 이름에 마우스를 올려 설정 카드를 볼 수 있어요.'],
     ['3 / 3 · 저장하고 이어 쓰기','브라우저가 자동 저장해요. 아래 저장과 복구에서 원고 전용 폴더도 연결하면 원고 JSON과 텍스트 사본, 백업이 함께 쌓여요.']
   ];
   function tourDialog(index) {
@@ -1627,15 +1641,27 @@
       btn('tour-finish',index===2 ? '나중에 이어 쓰기' : '건너뛰기') +
       (index===2 ? btn('tour-example','예시 원고 열기',{cls:'primary'}) : btn('tour-step','다음',{id:String(index+1),cls:'primary'})),'tour');
   }
-  function finishTour(openDemo = false) {
+  function finishTour() {
     if (!prefs().tour) {
       prefs().tour = true;
       mark({quick:true});
     }
     closeDialog();
-    if (openDemo) {
-      const demo = state.data.works.find(w => w.example);
-      if (demo) openWork(demo.id);
+  }
+  async function openExample() {
+    const existing = state.data.works.find(w => w.example);
+    const demo = existing || M.makeExample(startEvent);
+    const rows = M.ordered(demo).filter(({scene}) => scene.text.trim());
+    const target = rows.find(({scene}) => scene.id === demo.last) || rows[0];
+    if (!target) throw Error('예시 작품에 읽을 원고가 없어요. 홈의 휴지통에서 지운 장면을 찾아볼 수 있어요.');
+    if (!existing) state.data.works.push(demo);
+    const changed = !existing || !prefs().tour;
+    if (changed) prefs().tour = true;
+    closeDialog();
+    openWork(demo.id,'write',target.scene.id);
+    if (changed) {
+      mark();
+      if (!await commit()) toast('예시 원고를 브라우저에 저장하지 못했어요. ' + localError);
     }
   }
   function download(kind) {
@@ -1836,6 +1862,8 @@
     },
     symbol:typeSymbol,
     'new-work':newWorkDialog, 'open-work':(id,b) => openWork(id,'write',b.dataset.scene), 'open-scene':(id,b) => openScene(id,b.dataset.offset),
+    'open-example':openExample, 'import-manuscript':importManuscriptDialog,
+    'dismiss-storage-hint':() => {prefs().storageHintDismissed = true;mark({quick:true,temporary:false});render();},
     'new-node':id => newNodeDialog(id), 'lane-add':id => newNodeDialog('scene',id),
     'select-node':(id,b) => {state.selected=id;state.collapsed.delete(id);renderTree();},
     collapse:id => { if (state.collapsed.has(id)) state.collapsed.delete(id); else state.collapsed.add(id); renderTree(); },
@@ -1926,7 +1954,7 @@
     },
     'raw-backup':() => F.download('이전 브라우저 원본.json',migrationRaw),
     help:helpDialog, tour:() => tourDialog(0), 'tour-step':id => tourDialog(+id),
-    'tour-finish':() => finishTour(), 'tour-example':() => finishTour(true), 'close-dialog':closeDialog
+    'tour-finish':finishTour, 'tour-example':openExample, 'close-dialog':closeDialog
   };
   document.addEventListener('click',event => {
     const target = event.target.closest('button');

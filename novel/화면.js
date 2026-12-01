@@ -27,6 +27,11 @@
   const progress = (today, goal) => '<progress aria-label="하루 목표 진행률" value="' + Math.min(today,goal) + '" max="' + Number(goal) + '"></progress>';
   const castOf = (scene, world) => (scene ? [...new Set([scene.pov,...scene.cast].filter(Boolean))].map(id => world.byKey.get('person:' + id) ||
     world.people.find(p => p.aliases.includes(id)) || {id,name:id,label:id}) : []);
+  function emptyHome() {
+    return '<div class="stack empty-home"><p class="muted">아직 만든 작품이 없어요.</p><div class="actions">' +
+      btn('new-work','새 작품 만들기',{cls:'primary'}) + btn('open-example','예시 원고 열기') +
+      btn('import-manuscript','다른 곳에서 쓰던 원고 가져오기') + btn('cloud','연동 로그인') + '</div></div>';
+  }
   function home(data, work) {
     const recent = data.works.filter(x => M.ordered(x).some(({scene}) => scene.text.trim()))
       .sort((a,b) => (b.edited || '').localeCompare(a.edited || ''))[0];
@@ -42,13 +47,18 @@
     }).join('');
     const today = work?.days[M.today()] || 0;
     const goal = work?.goal || 700;
-    return '<div class="home-hero"><div class="eyebrow">페르난 크로니클</div><h1>나의 집필실</h1><p>' +
-      (recentScene ? '최근 장면 · ' + e(recentScene.scene.title) : '작품을 만들고 첫 장면을 써 보세요.') +
-      '</p><div class="actions">' + (recentScene ? btn('open-work','이어서 쓰기',{id:recent.id,cls:'primary',attrs:'data-recent="true" data-scene="' + e(recentScene.scene.id) + '"'}) : '') +
-      btn('new-work','새 작품 만들기',{cls:recentScene ? '' : 'primary'}) + '</div></div>' +
+    const heroActions = cards ? '<div class="actions">' +
+      (recentScene ? btn('open-work','이어서 쓰기',{id:recent.id,cls:'primary',attrs:'data-recent="true" data-scene="' + e(recentScene.scene.id) + '"'}) : '') +
+      btn('new-work','새 작품 만들기',{cls:recentScene ? '' : 'primary'}) + '</div>' : '';
+    const storageHint = data.prefs.storageHintDismissed ? '' : '<div class="home-storage-note">' +
+      '<p>이 주소(브라우저)마다 원고가 따로 저장돼요 — 연동하거나 원고를 가져오세요</p>' +
+      btn('dismiss-storage-hint','×',{cls:'quiet',title:'저장 안내 닫기',attrs:'aria-label="저장 안내 닫기"'}) + '</div>';
+    return '<div class="home-hero' + (cards ? '' : ' home-hero-empty') +
+      '"><div class="eyebrow">페르난 크로니클</div><h1>나의 집필실</h1>' +
+      (recentScene ? '<p>최근 장면 · ' + e(recentScene.scene.title) + '</p>' : '') + heroActions + '</div>' + storageHint +
       '<div class="home-grid"><section class="surface"><div class="section-title"><h2>내 작품</h2>' +
       btn('trash','휴지통' + (data.trash.length ? ' ' + data.trash.length : ''),{cls:'quiet'}) + '</div><div class="work-list">' +
-      (cards || '<p class="muted">아직 만든 작품이 없어요.</p>') + '</div></section>' +
+      (cards || emptyHome()) + '</div></section>' +
       '<section class="surface"><div class="section-title"><h2>오늘 쓴 글</h2>' + btn('goals','집필 달력',{cls:'quiet',attrs:work ? '' : 'disabled'}) +
       '</div><p class="muted">' + e(work?.title || '작품을 만들면 목표를 정할 수 있어요.') + '</p><div class="goal-stat"><strong>' +
       fmt(today) + '자</strong><small>목표 ' + fmt(goal) + '자</small></div>' + progress(today,goal) +

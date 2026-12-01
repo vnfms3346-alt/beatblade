@@ -18,7 +18,7 @@
     return {id:id(), title, kind, example:false, parts:[makePart('제1권')], goal:700, days:{}, last:'', lastWritten:'', edited:now()};
   }
   const defaultPrefs = {theme:'dark', font:'batang', size:21, leading:2, width:710,
-    indent:false, typewriter:false, paragraph:false, underline:true, tour:false};
+    indent:false, typewriter:false, paragraph:false, underline:true, tour:false, storageHintDismissed:false};
   const ordered = work => work.parts.flatMap(part => part.chapters.flatMap(chapter =>
     chapter.scenes.map(scene => ({part, chapter, scene}))));
   const chapters = work => work.parts.flatMap(part => part.chapters.map(chapter => ({part, chapter})));
@@ -26,16 +26,23 @@
     return {...makeScene(event.title), text:event.text, summary:event.summary, pov:event.pov, cast:[...event.cast],
       place:event.place, time:{...event.time}, tags:[...event.tags], source:event.id, status:'초안'};
   }
-  function example(event) {
+  function makeExample(event) {
+    const text = root.NovelExample;
+    if (!Array.isArray(text) || text.length !== 2 || ![text[0],text[1]].every(value => typeof value === 'string' && value.trim())) {
+      throw Error('예시 원고 파일을 읽을 수 없어요. 페이지를 새로 고친 뒤 다시 눌러 주세요.');
+    }
     const work = makeWork('페르난 크로니클 — 1권: 퇴근길');
     work.example = true;
     const chapter = makeChapter('하늘에 금이 간 밤');
-    const scenes = event.text.split('\n\n');
-    const first = {...imported(event), title:'비가 오던 퇴근길', text:scenes.slice(0,2).join('\n\n')};
-    const second = {...imported(event), title:'낯선 들판', text:scenes.slice(2).join('\n\n').replace(/ 도검과 격투 카드는[^.]*\./,''),
-      summary:'가희는 눈을 뜨고 처음 보는 들판을 살핀다.', place:'들판 어귀'};
-    first.notes = '퇴근길에 본 금과 빗소리를 가희의 감각으로 따라간다.';
-    chapter.scenes.push(first, second);
+    const [first,second] = ['비가 오던 퇴근길','낯선 들판'].map((title,index) => ({
+      ...(event ? imported(event) : makeScene()), title, text:text[index], status:'초안'
+    }));
+    if (event) {
+      first.notes = '퇴근길에 본 금과 빗소리를 가희의 감각으로 따라간다.';
+      second.summary = '가희는 눈을 뜨고 처음 보는 들판을 살핀다.';
+      second.place = '들판 어귀';
+    }
+    chapter.scenes.push(first,second);
     work.parts[0].chapters.push(chapter);
     work.last = first.id;
     work.lastWritten = first.id;
@@ -48,8 +55,8 @@
     scene.versions.unshift({id:id(), date:now(), text:scene.text,...(reason ? {reason} : {})});
     scene.versions.length = Math.min(scene.versions.length, 30);
   }
-  function makeData(event) {
-    return {version:1, revision:id(), savedAt:now(), works:event ? [example(event)] : [], trash:[], prefs:{...defaultPrefs}};
+  function makeData() {
+    return {version:1, revision:id(), savedAt:now(), works:[], trash:[], prefs:{...defaultPrefs}};
   }
   function read(raw) {
     const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
@@ -174,5 +181,5 @@
     return [t.year && t.year + '년 차', t.season, t.day && (t.dayEnd && +t.dayEnd !== +t.day ? t.day + '–' + t.dayEnd : t.day) + '일', t.slot].filter(Boolean).join(' ');
   }
   root.NovelManuscript = {seasons, slots, statuses, id, now, today, count, makePart, makeChapter, makeScene, makeWork,
-    ordered, chapters, imported, checkpoint, makeData, read, locate, move, discard, recover, timeValue, timeLabel,defaultPrefs,mergeAssistant};
+    ordered, chapters, imported, checkpoint, makeExample, makeData, read, locate, move, discard, recover, timeValue, timeLabel,defaultPrefs,mergeAssistant};
 })(globalThis);
