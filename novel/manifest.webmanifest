@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "페르난 소설",
+  "short_name": "페르난 소설",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#181719",
+  "theme_color": "#181719",
+  "icons": [
+    {"src": "./아이콘.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

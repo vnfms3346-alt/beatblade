@@ -1,0 +1,126 @@
+<!doctype html>
+<html data-package lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#181719">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>페르난 크로니클 · 소설 편집기</title>
+  <link rel="icon" href="아이콘.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="화면.css">
+  <link rel="stylesheet" href="폰.css">
+  <script defer src="설정.js"></script>
+
+
+  <script defer src="원고.js"></script>
+  <script defer src="저장.js"></script>
+  <script defer src="맞추기.js"></script>
+  <script defer src="내보내기.js"></script>
+  <script defer src="화면.js"></script>
+  <script defer src="편집기.js"></script>
+</head>
+<body>
+  <header class="top" id="top">
+    <button class="brand" type="button" data-view="home" title="작품 목록으로 돌아가기">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span><strong>페르난 크로니클</strong><small>소설 편집기</small></span>
+    </button>
+    <nav id="navigation" aria-label="작업 화면">
+      <button data-view="home">홈</button>
+      <button data-view="write">원고</button>
+      <button data-view="plot">플롯 보드</button>
+      <button data-view="timeline">타임라인</button>
+      <button data-view="review">점검</button>
+      <button data-view="export">내보내기</button>
+    </nav>
+    <div class="top-actions">
+      <button class="quiet" id="theme" data-action="theme">밝은 테마</button>
+      <button class="quiet" data-action="help" title="단축키와 도움말" aria-label="단축키와 도움말">?</button>
+    </div>
+  </header>
+
+  <div id="warning" class="warning" role="alert" hidden>
+    <span id="warning-text"></span><button data-action="disk-merge-notice" id="merge-shortcut" hidden>합치기</button><button data-action="emergency">원고 JSON 받기</button><button data-action="recovery-list" id="recovery-shortcut" hidden>임시 원고 보기</button><button data-action="retry">다시 저장</button>
+  </div>
+
+  <main id="page" class="page" hidden></main>
+  <main id="workspace" class="workspace" hidden>
+    <aside class="tree pane" id="tree" aria-label="원고 나무"></aside>
+    <section class="writing" aria-label="원고 쓰기">
+      <div class="write-tools" id="write-tools">
+        <div class="tools-left">
+          <button class="quiet only-narrow" data-action="tree" title="원고 나무 열고 닫기">원고 나무</button>
+          <button class="quiet" data-action="format" title="글꼴, 문단, 타자기 설정">글 보기</button>
+          <button class="quiet" data-action="find" title="Ctrl+F · 원고에서 찾기">찾기</button>
+          <button class="quiet" data-action="history" title="저장한 판을 보고 복원">판 기록</button>
+        </div>
+        <div class="tools-right">
+          <button class="quiet" data-action="undo" title="Ctrl+Z · 마지막 입력 되돌리기">되돌리기</button>
+          <button class="quiet" data-action="redo" title="Ctrl+Y · 다시 하기">다시 하기</button>
+          <button class="quiet" data-action="focus" title="F11 또는 Ctrl+Shift+F · Esc로 돌아오기">집중</button>
+          <button class="quiet" data-action="side" title="장면 메모와 설정 패널 열고 닫기" aria-expanded="true">오른쪽 접기</button>
+          <button class="phone-only quiet" data-action="phone-memo">장면 메모</button>
+        </div>
+      </div>
+      <div class="sheet" id="sheet" hidden>
+        <header class="sheet-heading">
+          <div class="eyebrow" id="crumb"></div>
+          <h1 id="scene-title"></h1>
+          <div class="sheet-rule"></div>
+        </header>
+        <div class="paper" id="paper">
+          <div class="mirror" id="mirror" aria-hidden="true"></div>
+          <textarea id="manuscript" aria-label="장면 원고" placeholder="이 장면의 첫 문장을 써 보세요." spellcheck="false"></textarea>
+          <div class="suggestions" id="suggestions" role="listbox" aria-label="이름 자동 완성" hidden></div>
+          <div class="voice" id="voice" hidden></div>
+        </div>
+      </div>
+      <div id="write-empty" class="write-empty" hidden></div>
+      <div id="phone-tools" class="phone-only" aria-label="원고 입력 도구" hidden>
+        <button data-action="symbol" data-id="「」" aria-label="겹낫표 「」 넣기">「」</button>
+        <button data-action="symbol" data-id="『』" aria-label="겹낫표 『』 넣기">『』</button>
+        <button data-action="symbol" data-id="…" aria-label="말줄임표 넣기">…</button>
+        <button data-action="symbol" data-id="—" aria-label="긴 줄표 넣기">—</button>
+        <button data-action="undo" aria-label="되돌리기">↶</button>
+        <button data-action="redo" aria-label="다시 하기">↷</button>
+        <button data-action="phone-voice">대사 도우미</button>
+        <button data-action="phone-focus">집중</button>
+      </div>
+      <div class="write-foot" id="write-foot"></div>
+    </section>
+    <aside class="side pane" id="side" aria-label="장면 메모와 세계 설정">
+      <div class="phone-only phone-panel-head"><h2 id="phone-panel-title">장면 메모</h2><button data-action="phone-close">닫기</button></div>
+      <div class="panel-tabs" id="side-tabs" aria-label="오른쪽 패널">
+        <button data-action="panel" data-id="memo">장면 메모</button>
+        <button data-action="panel" data-id="world">세계 설정</button>
+      </div>
+      <div id="side-content" class="side-content"></div>
+    </aside>
+  </main>
+
+  <footer id="foot" class="foot">
+    <button id="save-status" class="storage-chip" data-action="storage" title="원고 자동 저장 및 폴더 연결" aria-live="polite">브라우저 여는 중</button>
+    <button id="world-status" class="storage-chip world-chip" data-action="settings" title="세계 설정을 다시 읽거나 설정 폴더 연결">세계 설정</button>
+    <span class="foot-spacer"></span>
+    <button data-action="tour">둘러보기</button>
+    <button data-action="storage">저장과 복구</button>
+  </footer>
+  <nav id="phone-nav" class="phone-only" aria-label="휴대폰 작업 화면">
+    <button data-action="phone-write">원고</button>
+    <button data-action="phone-tree" aria-expanded="false">목차</button>
+    <button data-action="phone-plot">플롯</button>
+    <button data-action="phone-world" aria-expanded="false">설정</button>
+    <button data-action="phone-more">더보기<span id="phone-unsent" hidden aria-label="보내지 않은 변경 있음"></span></button>
+  </nav>
+  <button id="phone-scrim" class="phone-only" data-action="phone-close" aria-label="열린 패널 닫기" hidden></button>
+
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <section class="setting-card" id="setting-card" aria-label="설정 카드" role="region" hidden></section>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <input id="import-file" type="file" accept=".json,application/json" hidden>
+  <input id="settings-file" type="file" accept=".json,application/json" hidden>
+  <input id="sync-file" type="file" accept=".json,application/json" hidden>
+  <noscript>원고를 열려면 Edge에서 자바스크립트를 허용해 주세요.</noscript>
+</body>
+</html>
