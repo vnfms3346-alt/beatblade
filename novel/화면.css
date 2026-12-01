@@ -5,8 +5,8 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;width:100%;min-width:0;height:100%}
-body{background:var(--bg);color:var(--text);font:14px/1.5 var(--ui);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
-#top{grid-row:1}#warning{grid-row:2}#page,#workspace{grid-row:3}#foot{grid-row:4}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--ui);display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;overflow:hidden}
+#top{grid-row:1}#warning{grid-row:2}#cloud-notice{grid-row:3}#page,#workspace{grid-row:4}#foot{grid-row:5}
 button,input,select,textarea{font:inherit;color:inherit}
 button,a,input,textarea,select,summary{-webkit-tap-highlight-color:transparent}
 button{padding:7px 11px;min-height:33px;border:1px solid var(--line);border-radius:5px;background:var(--raised);cursor:pointer;line-height:1.25}
@@ -47,6 +47,13 @@ ul,ol{margin:0;padding-inline-start:1.35em}
 .foot button:hover{background:var(--hover);color:var(--ink)}
 .storage-chip::before{content:"";display:inline-block;width:6px;height:6px;background:var(--good);border-radius:50%;margin-right:7px;vertical-align:2px}
 .storage-chip[data-state=wait]::before,.storage-chip[data-state=error]::before,.world-chip::before{background:var(--accent)}
+#cloud-status{font-size:12px;color:var(--muted)}
+#cloud-status[data-state=ok]{color:var(--good)}
+.cloud-notice{padding:4px 12px}
+.cloud-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cloud-compare pre{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:40vh;overflow:auto}
+.cloud-memo{margin-top:8px;white-space:pre-wrap}
+.cloud-account,.cloud-work{overflow-wrap:anywhere}
 .foot-spacer{flex:1}
 .page{min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;padding:42px clamp(26px,5.8vw,104px) 48px}
 .page-inner{max-width:1320px;margin:0 auto}

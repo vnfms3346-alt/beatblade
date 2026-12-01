@@ -20,7 +20,7 @@
   const current = () => M.locate(state.data,'scene',state.sceneId);
   const scene = () => current()?.item;
   const timeFields = new Set(['year','season','day','slot']);
-  const viewNames = new Set(['home','write','plot','timeline','review','export','more']);
+  const viewNames = new Set(['home','write','plot','timeline','review','export','more','assistant']);
   const formatFonts = {batang:'"고운바탕","함초롬바탕",Batang,serif', myeongjo:'"나눔명조",Batang,serif',
     clean:'"맑은 고딕","Malgun Gothic",sans-serif'};
   const setShown = (element, visible) => { element.hidden = !visible; };
@@ -36,6 +36,7 @@
   let changeSequence = 0, journalSequence = 0;
   let externalDisk = null, checkingDisk = false, syncing = false;
   let syncStatus = {}, pendingSend = null;
+  let cloud, cloudDialogMode, assistantOwner = '', assistantTimer, localWorld = {data:start,source:'시작 사본'};
   const hasRecovery = () => recoveries.length + emergencyRecords.length > 0;
   const hasManuscript = () => state.data.workspaceTouched || state.data.trash.length || state.data.works.some(w => !w.example);
   const syncCount = () => hasManuscript() ? S.changedCount(state.data,syncStatus.baseline) : 0;
@@ -68,7 +69,7 @@
       const name = button.dataset.action.slice(6);
       const selected = layer ? name===layer : name==='write' && ['home','write'].includes(state.view) ||
         name==='plot' && ['plot','timeline'].includes(state.view) ||
-        name==='more' && ['more','review','export'].includes(state.view);
+        name==='more' && ['more','review','export','assistant'].includes(state.view);
       if (selected) button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
     }
@@ -168,6 +169,9 @@
       const {item,work} = found;
       pendingJournal.patches[item.id] = {text:item.text, work:work.id, title:item.title,
         days:{...work.days}, last:work.last, lastWritten:work.lastWritten, edited:work.edited,modifiedAt:item.modifiedAt};
+      const key = M.today()+':edit:'+item.id;
+      const edit = work.assistant?.journal?.[key];
+      if (edit) pendingJournal.patches[item.id].assistantJournal = {[key]:edit};
     } else {
       pendingJournal.draft = JSON.stringify(state.data);
       pendingJournal.patches = {};
@@ -232,6 +236,7 @@
       journalError = '';
       if (dirty) journalDraft();
       if (disk) void queueDisk(raw,true);
+      cloud?.touch(saved);
       return true;
     });
     committing = Promise.resolve(task).catch(error => {
@@ -264,6 +269,7 @@
       if (row.modifiedAt) found.item.modifiedAt = row.modifiedAt;
       Object.assign(found.work,{days:row.days || found.work.days,last:row.last,
         lastWritten:row.lastWritten || found.work.lastWritten,edited:row.edited});
+      if (row.assistantJournal) found.work.assistant = M.mergeAssistant(found.work.assistant,{journal:row.assistantJournal});
     }
     state.data.workspaceTouched = true;
     pendingJournal = journal;
@@ -406,6 +412,7 @@
     if (saved && !diskRunning && baseline) await queueDisk(baseline);
     if (!diskError && !merge) toast('원고 폴더를 연결했어요.');
     status();
+    void assistant.refresh();
   }
   function diskMergeDialog(folder = externalDisk) {
     if (!folder) return;
@@ -466,6 +473,7 @@
     }
   }
   function useWorld(data, source) {
+    if (source !== '연동한 세계 설정') localWorld = {data,source};
     state.worldData = data;
     state.world = W.index(data);
     state.source = source;
@@ -582,6 +590,18 @@
     } else if (!cached) await tryDirectWorld().catch(() => {});
     status();
     if (!prefs().tour && !dialog.open && !mobile.matches) tourDialog(0);
+    cloud = NovelCloud.start({status:cloudStatus,peek:() => state.data,saved:cloudSaved,apply:applyCloud,
+      activeScene:() => state.view === 'write' ? state.sceneId : '',
+      isEditing:() => composing || document.activeElement === editor ||
+        side.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'),
+      world:data => {
+        if (!data) {
+          if (state.source === '연동한 세계 설정') useWorld(localWorld.data,localWorld.source);
+        } else if (mobile.matches || !settingsLink && !localWorld.data.entries.length) {
+          useWorld(W.cloudSettings(data),'연동한 세계 설정');
+        }
+      }});
+    void assistant.refresh();
   }
 
   function rememberPosition() {
@@ -625,8 +645,11 @@
   }
   function renderSide() {
     for (const tab of get('side-tabs').querySelectorAll('button')) tab.setAttribute('aria-selected',String(tab.dataset.id === state.panel));
-    get('side-content').innerHTML = state.panel === 'memo' ? U.memo(scene(),state.world) :
-      U.worldPanel(state.world,scene(),state.tab,state.query);
+    const content = get('side-content');
+    const top = content.scrollTop;
+    content.innerHTML = state.panel === 'memo' ? U.memo(scene(),state.world) :
+      state.panel === 'assistant' ? assistant.panel(false) : U.worldPanel(state.world,scene(),state.tab,state.query);
+    if (state.panel === 'assistant') content.scrollTop = top;
   }
   function renderWriter() {
     const location = current(), selected = location?.item;
@@ -703,9 +726,9 @@
     if (state.view === 'write') renderWriter();
     else {
       const views = {
-        home:() => U.home(state.data,work()), plot:() => U.plot(work(),state.world),
+        home:() => U.home(state.data,work()) + assistant.home(), plot:() => U.plot(work(),state.world),
         timeline:() => U.timeline(work(),state.world), review:() => U.review(work(),state.world),
-        export:() => U.exportPage(work(),state.modes), more:morePage
+        export:() => U.exportPage(work(),state.modes), more:morePage, assistant:() => assistant.panel(true)
       };
       page.innerHTML = '<div class="page-inner">' + views[state.view]() + '</div>';
       renderEpisodePreview();
@@ -717,7 +740,9 @@
   function morePage() {
     const count = syncCount();
     const entries = [
+      ['cloud','연동','PC와 폰에서 같은 원고 쓰기'],
       ['storage','저장과 복구',syncSummary(count)],
+      ['ai-open','도우미','점검, AI 요청과 작업 일지'],
       ['more-review','점검','등장인물, 오타 의심, 장면 순서'],
       ['more-export','내보내기','텍스트, 워드, 전자책, 연재용'],
       ['more-timeline','타임라인','이야기 속 시기별 장면'],
@@ -727,7 +752,7 @@
     ];
     return '<header class="page-head"><h1>더보기</h1></header><div class="more-menu">' +
       entries.map(([action,title,detail]) => '<button type="button" data-action="' + action + '"' +
-        (!work() && ['more-review','more-export','more-timeline'].includes(action) ? ' disabled' : '') +
+        (!work() && ['ai-open','more-review','more-export','more-timeline'].includes(action) ? ' disabled' : '') +
         '><strong>' + e(title) + '</strong>' + (detail ? '<small' + (action==='storage' ? ' id="more-sync-status"' : '') +
           '>' + e(detail) + '</small>' : '') + '</button>').join('') + '</div>';
   }
@@ -743,6 +768,7 @@
     $('[data-action="phone-focus"]').textContent = '집중';
     render();
     page.scrollTop = 0;
+    if (cloud?.view.notice) cloud.wake();
   }
   function openWork(id, view = 'write', wantedScene = '') {
     const w = state.data.works.find(row => row.id === id);
@@ -879,7 +905,8 @@
     state.card = {keys,anchor,pinned,key:item.key};
     card.dataset.key = item.key;
     card.dataset.pinned = String(pinned);
-    const preview = mobile.matches || packageMode ? globalThis.NovelWorldPreviews?.[item.key] || '' : undefined;
+    const preview = state.source !== '연동한 세계 설정' && (mobile.matches || packageMode) ?
+      globalThis.NovelWorldPreviews?.[item.key] || '' : undefined;
     card.innerHTML = U.settingCard(item,known,pinned,preview);
     card.hidden = false;
     const picture = card.querySelector('img');
@@ -1010,6 +1037,9 @@
       const added = Math.max(0,M.count(editor.value)-M.count(previous));
       const date = M.today();
       if (added) work.days[date] = (work.days[date] || 0) + added;
+      if (previous.trim() && !editor.value.includes(previous)) {
+        NovelAssistant.log(work,'edit:'+item.id,'fix','본문 수정 · '+item.title);
+      }
     }
     item.text = editor.value;
     item.modifiedAt = M.now();
@@ -1025,6 +1055,10 @@
     before = null;
     queueFooter();
     queueMirror();
+    if (state.side && state.panel === 'assistant') {
+      clearTimeout(assistantTimer);
+      assistantTimer = setTimeout(refreshAssistant,300);
+    }
   }
   function setTextRange(value, from, to, mode = 'end') {
     before = inputPosition();
@@ -1280,7 +1314,7 @@
     const story = value => e(value || '빈 장면');
     showDialog('판 기록',versions.length ? '<div class="form">' +
       label('비교할 판',select('version',opt(versions.map((v,i) => [v.id,longDate(v.date) + ' · ' + U.fmt(M.count(v.text)) + '자' +
-        (i===0 ? ' · 최신 저장' : '')]),currentVersion.id),'id="version"')) + '</div><div class="history-grid"><section><strong>지금 원고</strong><pre>' +
+        (i===0 ? ' · 최신 저장' : '') + (v.reason ? ' · '+v.reason : '')]),currentVersion.id),'id="version"')) + '</div><div class="history-grid"><section><strong>지금 원고</strong><pre>' +
       story(item.text) + '</pre></section><section><strong>고른 판</strong><pre>' + story(currentVersion.text) +
       '</pre></section></div><p class="form-hint padded">고른 판을 복원하면 지금 원고도 판 기록에 남겨요.</p>' :
       '<p class="muted">본문을 쓰고 자동 저장되면 여기에 첫 판이 생겨요.</p>',
@@ -1328,13 +1362,170 @@
       cancel() + formButton('장면으로 가져오기','event-form'),'events');
     eventList();
   }
+  async function cloudSaved() {
+    if (composing || localError || migrationRaw !== null || !await commit()) return null;
+    return structuredClone(state.data);
+  }
+  async function applyCloud(incoming, expected, key, account) {
+    return F.exclusive('브라우저',async () => {
+      if (dirty || composing || state.data.revision !== expected.revision) return null;
+      const content = data => ({works:data.works,trash:data.trash});
+      const changed = !NovelCloudData.same(content(incoming),content(expected));
+      const next = changed ? {...state.data,...content(incoming),savedAt:M.now(),revision:M.id(),workspaceTouched:true} : state.data;
+      const raw = changed ? JSON.stringify(next) : baseline;
+      if (raw === null) return null;
+      const sequence = changeSequence;
+      try { await F.putLocal(raw,baseline,null,[[key,account]]); }
+      catch (error) {
+        if (await F.readLocal() !== baseline) return null;
+        throw error;
+      }
+      baseline = raw;
+      if (changed) {
+        const previous = scene();
+        const conflicts = next.works.flatMap(M.ordered).filter(({scene}) =>
+          scene.conflictOf && !M.locate(expected,'scene',scene.id)?.item.conflictOf).length;
+        if (changeSequence !== sequence) {
+          state.data = {...state.data,...content(S.merge(state.data,next,S.manifest(expected),{keepLocal:state.sceneId}).data)};
+          journalDraft();
+        } else state.data = next;
+        if (!work() || current()?.work !== work()) {
+          adoptData(state.data);
+        } else if (state.view === 'write' && NovelCloudData.same(previous,scene())) {
+          const location = current();
+          get('crumb').textContent = [work().title,location.part.title,location.chapter.title].join('  /  ');
+          renderTree();
+          renderFooter();
+          refreshAssistant();
+        } else {
+          rememberPosition();
+          render();
+        }
+        if (disk) void queueDisk(raw,true);
+        if (conflicts) toast('충돌한 장면 ' + conflicts + '개의 두 판을 보관했어요.');
+        status();
+      }
+      return next;
+    });
+  }
+  function cloudMode(view) {
+    return !view.session ? 'login' : !view.account?.ready ? 'first' : 'account';
+  }
+  function cloudStatus(view) {
+    const chip = get('cloud-status');
+    const label = cloud.label();
+    if (chip.textContent !== label) chip.textContent = label;
+    chip.dataset.state = view.last && !view.offline && !view.error && !view.pending && !view.notice ? 'ok' : 'wait';
+    const visible = view.notice?.id === state.sceneId && state.view === 'write';
+    setShown(get('cloud-notice'),visible);
+    const uid = view.session?.uid || '';
+    if (uid !== assistantOwner) {
+      assistantOwner = uid;
+      refreshAssistant();
+      void assistant.refresh();
+    }
+    if (!dialog.open || dialog.dataset.mode !== 'cloud') return;
+    if (cloudDialogMode !== cloudMode(view)) cloudDialog();
+    const status = dialog.querySelector('#cloud-detail');
+    if (status) status.textContent = view.error || label;
+    for (const button of dialog.querySelectorAll('[data-cloud-auth]')) button.disabled = view.busy;
+  }
+  function cloudDialog() {
+    if (!cloud) { toast('원고를 여는 중이에요.'); return; }
+    const view = cloud.view;
+    cloudDialogMode = cloudMode(view);
+    const statusLine = '<p id="cloud-detail" class="muted" role="status">' + e(view.error || cloud.label()) + '</p>';
+    if (!view.session) {
+      showDialog('연동','<div class="stack"><p>이메일로 가입하고 PC와 폰에서 같은 계정으로 로그인하세요. 리듬 브레이커즈의 닉네임 계정과 별개예요. 비밀번호 재설정을 위해 실제 이메일을 권장해요.</p>' +
+        '<form class="form" id="cloud-auth">' +
+        label('이메일','<input name="email" type="email" autocomplete="username" required maxlength="254">') +
+        label('비밀번호','<input name="password" type="password" autocomplete="current-password" required>') +
+        '</form>' + statusLine + '</div>',
+        btn('cloud-reset','비밀번호 재설정',{attrs:'data-cloud-auth'}) +
+        '<button data-cloud-auth type="submit" form="cloud-auth" name="action" value="signUp">가입</button>' +
+        '<button data-cloud-auth type="submit" form="cloud-auth" name="action" value="signInWithPassword" class="primary">로그인</button>','cloud');
+      return;
+    }
+    const email = '<p class="cloud-account"><strong>' + e(view.session.email) + '</strong></p>';
+    if (cloudDialogMode === 'first') {
+      const choices = [
+        ['merge','두 곳 원고 합치기','양쪽에 있는 작품을 모으고, 다르게 고친 장면은 두 판을 보관해요.'],
+        ['upload','이 기기 원고 올리기','같은 작품은 이 기기 원고를 쓰고, 클라우드에만 있는 작품도 남겨요.'],
+        ['receive','클라우드 원고 받기','이 기기에 클라우드 원고를 열어요. 지금 원고는 저장과 복구에서 받을 수 있어요.']
+      ];
+      showDialog('처음 연동 · 원고 선택',email + '<p>처음에는 어느 원고를 쓸지 골라 주세요.</p>' +
+        '<div class="stack">' + choices.map(([id,title,detail]) => '<section class="surface"><p>' + e(detail) + '</p>' +
+          btn('cloud-choice',title,{id,cls:id === 'merge' ? 'primary' : '',attrs:view.account?.choice ? 'disabled' : ''}) +
+          '</section>').join('') + statusLine + '</div>',btn('cloud-logout','로그아웃') + cancel(),'cloud');
+      return;
+    }
+    const works = state.data.works.filter(work => !work.example || state.data.workspaceTouched).map(work => {
+      const off = view.account.excluded.includes(work.id);
+      return '<div class="surface actions cloud-work"><strong>' + e(work.title) + '</strong>' +
+        btn('cloud-toggle',off ? '연동 켜기' : '연동 끄기',{id:work.id,attrs:'aria-pressed="'+!off+'"'}) + '</div>';
+    }).join('');
+    showDialog('연동',email + statusLine + '<div class="stack">' +
+      '<form id="cloud-device" class="form">' + label('이 기기 이름',textField('device',view.account.name,'required maxlength="60"')) +
+      '<div>' + formButton('기기 이름 저장','cloud-device') + '</div></form>' +
+      (works ? '<section class="stack"><h3>이 기기의 작품별 연동</h3>' + works + '</section>' : '') +
+      (!mobile.matches ? '<section class="surface"><h3>세계 설정</h3><p>이 기기에서 읽은 설정의 글을 올려요.</p>' +
+        '<label class="actions"><input type="checkbox" id="cloud-thumbnails">인물 대표 초상 썸네일 포함</label>' +
+        btn('cloud-world','설정 올리기') + '</section>' : '') + '</div>',
+      btn('cloud-logout','로그아웃') + btn('cloud-retry','지금 확인') + cancel(),'cloud');
+  }
+  function refreshCloudDialog() {
+    if (dialog.open && dialog.dataset.mode === 'cloud') cloudDialog();
+  }
+  function cloudCompare() {
+    const notice = cloud?.view.notice;
+    if (!notice) return cloudDialog();
+    const memo = scene => [['요약',scene.summary],['시점',scene.pov],['등장인물',scene.cast.join(', ')],
+      ['장소',scene.place],['시기',Object.values(scene.time).filter(Boolean).join(' ')],
+      ['상태',scene.status],['태그',scene.tags.join(', ')],['메모',scene.notes]].filter(([,value]) => value)
+      .map(([label,value]) => '<p><strong>' + label + '</strong> ' + e(value) + '</p>').join('');
+    const panel = (heading,scene) => '<section class="surface"><h3>' + heading + '</h3>' +
+      (scene ? '<p>' + e(scene.title) + '</p><pre>' + e(scene.text || '(빈 원고)') + '</pre>' +
+        '<div class="cloud-memo">' + memo(scene) + '</div>' :
+        '<p>다른 기기에서 휴지통으로 옮겼어요.</p>') + '</section>';
+    showDialog('다른 기기에서 바뀐 판이 있어요', '<p>양쪽에서 고친 장면이면 두 판을 보관해요.</p><div class="cloud-compare">' +
+      panel('이 기기의 판',notice.mine) + panel('다른 기기의 판',notice.other) + '</div>',
+      cancel() + btn('cloud-accept','가져오기',{cls:'primary'}),'cloud-compare',true);
+  }
+  async function uploadCloudWorld() {
+    const original = localWorld.data;
+    if (!original.entries.length && !original.events.length) throw Error('설정 화면에서 storyboard.json을 먼저 불러와 주세요.');
+    const data = W.cloudSettings(original);
+    const include = get('cloud-thumbnails')?.checked;
+    let thumbnails = 0;
+    if (include) {
+      const source = new Map(original.entries.map(row => [row.key,row]));
+      // 원본 파일에서 대표 초상만 작게 줄여 사용합니다.
+      for (const item of data.entries.filter(row => row.kind === 'person')) {
+        const path = source.get(item.key).images[0];
+        const preview = globalThis.NovelWorldPreviews?.[item.key];
+        if (!path && !preview) continue;
+        const image = await W.thumbnail(path,preview).catch(() => null);
+        if (image) { item.images = [image]; thumbnails++; }
+      }
+    }
+    const payload = JSON.stringify(data);
+    if (new TextEncoder().encode(payload).length > 1800000) throw Error('설정이 너무 커요. 썸네일 선택을 끄고 다시 올려 주세요.');
+    await cloud.world(payload);
+    toast(include ? '세계 설정과 읽어 온 썸네일 ' + thumbnails + '개를 대기열에 넣었어요.' : '세계 설정을 연동 대기열에 넣었어요.');
+  }
+  async function resetCloudPassword() {
+    const email = $('#cloud-auth [name=email]');
+    if (!email.reportValidity()) return;
+    await cloud.auth('sendOobCode',email.value.trim());
+    toast('가입한 이메일이라면 비밀번호 재설정 메일을 받을 수 있어요.');
+  }
   function storageDialog() {
     void refreshRecoveries().then(status);
     status();
     const hasConflicts = Boolean(localError || migrationRaw !== null);
     const count = syncCount();
     const date = syncStatus.received || syncStatus.sent;
-    const sync = '<section class="surface sync-box"><h3>PC와 폰 맞추기</h3><p>마지막으로 맞춘 시각 · ' +
+    const sync = '<section class="surface sync-box"><h3>OneDrive 백업</h3><p>마지막으로 맞춘 시각 · ' +
       (date ? e(longDate(date)) : '기록 없음') + '</p><p>그 뒤 바뀐 장면 <strong>' + count + '개</strong>' +
       (count || pendingSend ? ' <span class="conflict-label">보내지 않은 변경 있음</span>' : '') +
       '</p><div class="actions">' + btn('sync-open','OneDrive에서 불러오기',{cls:'primary'}) +
@@ -1350,7 +1541,7 @@
     showDialog('저장과 복구','<div class="stack">' + sync + folder +
       '<section class="surface"><h3>원고 JSON</h3><p>다른 PC나 브라우저에서 이어 쓰거나 백업을 복구할 때 쓸 수 있어요.</p><div class="actions">' +
       btn('emergency','지금 원고 받기') + btn('restore-file','원고 JSON 열기') +
-      btn('sync-backup','합치기 전 자동 백업 받기') +
+      btn('sync-backup','합치기 전 자동 백업 받기') + btn('cloud-backup','첫 연동 전 자동 백업 받기') +
       (hasRecovery() ? btn('recovery-list','임시 원고 보기') : '') +
       (hasConflicts ? btn('recover-temp','이 창의 보조 원고 받기') : '') +
       (migrationRaw !== null ? btn('raw-backup','이전 원본 받기') : '') + '</div></section></div>',cancel(),'storage');
@@ -1361,7 +1552,7 @@
       (settingsLink ? btn('reload-world','연결한 설정 다시 읽기') : '') : '';
     showDialog('세계 설정 연결','<p>현재 · ' + e(state.source) + ' · 인물 ' + state.world.people.length +
       '명</p><p>스토리보드의 storyboard.json 파일을 고르면 최신 설정을 읽을 수 있어요.</p><div class="actions">' +
-      file + folder + '</div>' + U.storyLink(),
+      file + folder + '</div><section class="ai-direct"><h3>AI 직접 연결</h3><p class="muted">준비 중 · 현재는 요청함을 사용해요.</p></section>' + U.storyLink(),
       cancel(),'settings');
   }
   async function sendManuscript() {
@@ -1556,7 +1747,64 @@
     render();
     toast('휴지통으로 옮겼어요.');
   }
+  function refreshAssistant() {
+    if (!work()) return;
+    if (state.view === 'assistant' || state.view === 'home') render();
+    else if (state.view === 'write' && state.side && state.panel === 'assistant' && !state.mobileOverlay) renderSide();
+  }
+  function openAssistant(tab, keep = false) {
+    if (!work()) return;
+    assistant.setTab(tab);
+    if (keep && state.view === 'write' && !mobile.matches && state.panel === 'assistant') refreshAssistant();
+    else if (state.view === 'assistant') refreshAssistant();
+    else go('assistant');
+    void assistant.refresh();
+  }
+  function applySuggestion(target, replacement, owner) {
+    const found = M.locate(state.data,'scene',target.sceneId);
+    const item = found?.item;
+    const range = found?.work === owner && NovelMail.replacement(item.text,target);
+    if (!range || composing) throw Error('요청을 보낸 뒤 원문이 바뀌었거나 입력 중이에요. 원문을 확인하고 다시 부탁해 주세요.');
+    if (state.view === 'write' && scene() === item) rememberUndo(inputPosition(),false);
+    M.checkpoint(item);
+    item.text = item.text.slice(0,range.start)+replacement+item.text.slice(range.end);
+    M.checkpoint(item,'AI 제안 수락');
+    item.modifiedAt = owner.edited = M.now();
+    owner.lastWritten = item.id;
+  }
+  const assistant = NovelAssistant.start({
+    work,current,world:() => state.world, revision:() => changeSequence,
+    workIds:() => state.data.works.map(w => w.id), workById:id => state.data.works.find(w => w.id===id),
+    folder:() => disk, cloud:() => cloud, cursor:() => editor.selectionStart,
+    toast, close:closeDialog, refresh:refreshAssistant,
+    open:openAssistant, replace:applySuggestion, ensureChapter,
+    save:full => { mark({content:true,quick:true}); if (full) render(); else refreshAssistant(); },
+    dialog:(title,id,body,submit,extra = '') => showDialog(title,
+      '<form id="'+id+'" class="form">'+body+'</form>',cancel()+extra+formButton(submit,id),'assistant'),
+    importFile:() => get('ai-answer-file').click()
+  });
   const actions = {
+    ...assistant.actions,
+    'ai-jump':(id,b) => openScene(id,b.dataset.offset),
+    'ai-memo':() => {
+      const item = scene();
+      if (!item) return toast('먼저 원고에서 장면을 골라 주세요.');
+      openScene(item.id);
+      if (mobile.matches) phoneOverlay('memo');
+      else {state.panel = 'memo';state.side = true;renderWriter();}
+    },
+    cloud:cloudDialog, 'cloud-compare':cloudCompare, 'cloud-reset':resetCloudPassword,
+    'cloud-choice':async id => { await cloud.choose(id); refreshCloudDialog(); },
+    'cloud-toggle':async id => { await cloud.toggle(id); refreshCloudDialog(); },
+    'cloud-logout':async () => { await cloud.logout(); refreshCloudDialog(); },
+    'cloud-retry':() => cloud.wake(),
+    'cloud-accept':async () => { await cloud.review(); if (cloud.view.error) throw Error(cloud.view.error); closeDialog(); },
+    'cloud-world':uploadCloudWorld,
+    'cloud-backup':async () => {
+      const raw = await F.store('cloud-backup');
+      if (!raw) throw Error('첫 연동 전 백업이 아직 없어요.');
+      F.download('첫 연동 전 원고.json',raw);
+    },
     'phone-write':() => {
       if (state.view === 'home' && work()) openWork(work().id);
       else if (work() && !current()) openWork(work().id);
@@ -1612,7 +1860,7 @@
     theme:() => {prefs().theme = prefs().theme==='light'?'dark':'light';mark();render();},
     tree:() => {state.tree=!state.tree;if(state.tree)state.side=false;renderWriter();},
     side:() => {state.side=!state.side;if(state.side && matchMedia('(max-width:960px)').matches)state.tree=false;renderWriter();},
-    panel:id => {state.panel=id;renderSide();},
+    panel:id => {state.panel=id;renderSide();if (id==='assistant') void assistant.refresh();},
     'world-tab':id => {state.tab=id;state.query='';renderSide();},
     'world-card':(id,b) => showCard([id],b.getBoundingClientRect(),true),
     'card-choice':id => {const c = state.card;showCard(c.keys,c.anchor,c.pinned,id);},
@@ -1702,6 +1950,24 @@
     const form = event.target;
     const values = new FormData(form);
     event.preventDefault();
+    if (form.id.startsWith('ai-')) {
+      try { Promise.resolve(assistant.submit(form.id,values)).catch(error => toast(error.message)); }
+      catch (error) { toast(error.message); }
+      return;
+    }
+    if (form.id === 'cloud-auth') {
+      const action = event.submitter?.value || 'signInWithPassword';
+      const password = values.get('password');
+      if (action === 'signUp' && password.length < 6) { toast('비밀번호는 6자 이상으로 정해 주세요.'); return; }
+      void cloud.auth(action,values.get('email').trim(),password).catch(error => toast(error.message));
+      return;
+    }
+    if (form.id === 'cloud-device') {
+      const name = values.get('device').trim();
+      if (!name) { toast('기기 이름을 적어 주세요.'); return; }
+      void cloud.name(name).then(() => toast('기기 이름을 저장했어요.')).catch(error => toast(error.message));
+      return;
+    }
     const title = values.get('title')?.trim();
     if (values.has('title') && !title) {
       toast('이름을 한 글자 이상 써 주세요.');
@@ -1800,7 +2066,7 @@
     else if (timeFields.has(key)) {
       if (input.value && !input.validity.valid) return;
       item.time[key]=['day','year'].includes(key) && input.value ? +input.value : input.value;
-    } else item[key]=input.value;
+    } else item[key]=input.type==='checkbox' ? input.checked : input.value;
     item.modifiedAt = M.now();
     mark({content:true});
     if (key==='status') renderTree();
@@ -1835,6 +2101,13 @@
   });
   document.addEventListener('change',event => {
     if (event.target.id==='version') showHistory(event.target.value);
+    if (event.target.hasAttribute('data-ai-scope')) assistant.setScope(event.target.value);
+    if (event.target.hasAttribute('data-ai-request')) assistant.setRequest(event.target.value);
+  });
+  get('ai-answer-file').addEventListener('change',event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (file) void assistant.openAnswer(file).catch(error => toast(error.message));
   });
   editor.addEventListener('beforeinput',event => {
     if (!composing) before=inputPosition();
@@ -2071,6 +2344,7 @@
       const next=M.read(raw);
       baseline=raw;
       adoptData(next);
+      cloud?.touch(next);
       await refreshRecoveries();
       if(disk) {disk=null;diskError='다른 창에서 원고를 저장했습니다. 원고 폴더를 계속 연결해 확인해 주세요.';}
       status();
@@ -2082,8 +2356,15 @@
   };
   window.addEventListener('pagehide',finishing);
   document.addEventListener('visibilitychange',() => {if(document.hidden)finishing();else void checkDisk();});
-  window.addEventListener('focus',() => void checkDisk());
+  window.addEventListener('focus',() => {void checkDisk();void assistant.refresh();});
+  window.addEventListener('online',() => void assistant.refresh());
   setInterval(() => void checkDisk(),4000);
+  setInterval(() => {
+    if (!document.hidden && (disk || state.view === 'assistant' || state.view === 'write' && state.side && state.panel === 'assistant')) {
+      void assistant.refresh();
+    }
+  },5000);
+  setInterval(() => {if (!document.hidden && cloud?.view.session) void assistant.refresh();},30000);
   window.addEventListener('beforeunload',event => {
     if (dirty && (journalError || localError)) {event.preventDefault();event.returnValue='';}
   });

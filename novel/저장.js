@@ -73,7 +73,7 @@
       return request;
     });
   }
-  async function putLocal(raw, baseline, journal) {
+  async function putLocal(raw, baseline, journal, extra = []) {
     await withRecords('readwrite',(records,tx,reject) => {
       const request = records.get(key);
       request.onsuccess = () => {
@@ -82,7 +82,10 @@
           tx.abort();
           return;
         }
-        try { records.put(raw,key); }
+        try {
+          if (raw !== baseline) records.put(raw,key);
+          for (const [name,value] of extra) records.put(value,name);
+        }
         catch (error) { reject(error); tx.abort(); return; }
         if (!journal) return;
         const draft = records.get(journalKey);
@@ -94,7 +97,7 @@
       };
       return request;
     });
-    channel?.postMessage(tab);
+    if (raw !== baseline) channel?.postMessage(tab);
   }
   async function listJournals() {
     const rows = await withRecords('readonly', records => records.getAll(
@@ -258,5 +261,5 @@
   }
   root.NovelFiles = {key, tab, journalKey, mainFile, parse, readLocal, putLocal, migrateLocal, listJournals, writeJournal, clearRecovered, onSaved,
     store, emergencyCopies, clearEmergency, exclusive,
-    safe, diskText, diskFile, fingerprint, manuscriptFolder, writeDisk, settings, download};
+    safe, diskText, diskFile, fingerprint, manuscriptFolder, writeDisk, settings, download,fileText,write};
 })(globalThis);

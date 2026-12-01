@@ -97,7 +97,7 @@
     }
     return changed.size;
   }
-  function merge(local, remote, base = remote.syncBase) {
+  function merge(local, remote, base = remote.syncBase, {remoteRevisions = new Set(), keepLocal = ''} = {}) {
     const left = scan(local.works), right = scan(remote.works);
     const leftTrash = trashNodes(local), rightTrash = trashNodes(remote);
     const localLists = lists(left), remoteLists = lists(right);
@@ -112,10 +112,10 @@
       if (a && b) {
         if (a.kind !== b.kind) throw Error('두 원고에서 같은 ID를 다른 항목에 사용하고 있어요.');
         if (compare(tag(a),tag(b))) {
-          if (versionDate(b,remote) > versionDate(a,local)) winner = b;
+          if (remoteRevisions.has(id) || versionDate(b,remote) > versionDate(a,local)) winner = b;
         } else if (compare(tag(a),origin)) winner = b;
-        else if (!compare(tag(b),origin)) {
-          if (versionDate(b,remote) > versionDate(a,local)) winner = b;
+        else if (!compare(tag(b),origin) || remoteRevisions.has(id)) {
+          if (id !== keepLocal && versionDate(b,remote) > versionDate(a,local)) winner = b;
           if (a.kind === 'scene') {
             const alternate = winner === a ? b : a;
             const key = id + ':' + alternate.parent + ':' + alternate.signature;
@@ -143,9 +143,11 @@
         }
       }
       const item = structuredClone(winner.item);
-      if (winner.kind === 'scene' && other && (compare(tag(a),tag(b)) || compare(tag(other),origin))) history(a.item,b.item,item);
+      if (winner.kind === 'scene' && other && !(winner === b && remoteRevisions.has(id)) &&
+          (compare(tag(a),tag(b)) || compare(tag(other),origin))) history(a.item,b.item,item);
       if (winner.kind === 'work' && other) {
         for (const [day,count] of Object.entries(other.item.days)) item.days[day] = Math.max(count,item.days[day] || 0);
+        if (a.item.assistant || b.item.assistant) item.assistant = M.mergeAssistant(a.item.assistant,b.item.assistant);
       }
       if (children[winner.kind]) item[children[winner.kind]] = [];
       chosen.set(id,{...winner,item});

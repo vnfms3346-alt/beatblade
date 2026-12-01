@@ -102,6 +102,13 @@
       label('시간대',select('slot',options(M.slots,scene.time.slot),'data-meta')) + '</div>' +
       (scene.time.dayEnd ? '<p class="form-hint">원본의 마지막 날 ' + e(scene.time.dayEnd) + '일</p>' : '') +
       label('태그',textField('tags',scene.tags.join(', '),'data-meta placeholder="전환, 첫 만남"'),'쉼표로 나눠 적으세요.') +
+      '<fieldset class="ai-structure"><legend>장면 구조</legend><div class="pair">' +
+      Object.entries(NovelChecks.structure).map(([key,title]) => label(title,area(key,scene[key] || '','data-meta rows="2"'))).join('') +
+      '</div><div class="pair">' + label('긴장도',select('tension',options([1,2,3,4,5],scene.tension || ''),'data-meta')) +
+      label('관계가 바뀐 인물',textField('relationChanges',scene.relationChanges || '','data-meta maxlength="250" placeholder="가희, 레이나"')) +
+      '</div><details class="ai-memo-checks"><summary>이야기를 앞으로 미는지 확인</summary>' +
+      Object.entries(NovelChecks.checklist).map(([key,title]) => '<label class="check"><input type="checkbox" data-meta name="' +
+        key + '" ' + (scene[key] ? 'checked' : '') + '> ' + e(title) + '</label>').join('') + '</details></fieldset>' +
       label('메모',area('notes',scene.notes,'data-meta rows="3" placeholder="퇴고할 곳이나 기억할 점"')) +
       (scene.source ? '<div class="scene-info">스토리보드 · <span class="source-id">' + e(scene.source) + '</span></div>' : '') + '</div>';
   }

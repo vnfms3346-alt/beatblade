@@ -43,9 +43,9 @@
     checkpoint(second);
     return work;
   }
-  function checkpoint(scene) {
-    if (scene.versions[0]?.text === scene.text || !scene.text && !scene.versions.length) return;
-    scene.versions.unshift({id:id(), date:now(), text:scene.text});
+  function checkpoint(scene, reason) {
+    if (!reason && (scene.versions[0]?.text === scene.text || !scene.text && !scene.versions.length)) return;
+    scene.versions.unshift({id:id(), date:now(), text:scene.text,...(reason ? {reason} : {})});
     scene.versions.length = Math.min(scene.versions.length, 30);
   }
   function makeData(event) {
@@ -60,7 +60,8 @@
     const date = x => typeof x === 'string' && Number.isFinite(Date.parse(x));
     const scene = x => item(x) && strings(x,['text','summary','pov','place','notes','source']) && statuses.includes(x.status) &&
       Array.isArray(x.versions) && x.versions.length <= 30 &&
-      x.versions.every(v => obj(v) && strings(v,['id','text']) && date(v.date)) &&
+      x.versions.every(v => obj(v) && strings(v,['id','text']) && date(v.date) &&
+        (v.reason === undefined || typeof v.reason === 'string' && v.reason.length <= 100)) &&
       stringList(x.cast) && stringList(x.tags) && obj(x.time);
     const chapter = x => item(x) && Array.isArray(x.scenes) && x.scenes.every(scene);
     const part = x => item(x) && Array.isArray(x.chapters) && x.chapters.every(chapter);
@@ -75,6 +76,20 @@
     }
     data.prefs = {...defaultPrefs, ...data.prefs};
     return data;
+  }
+  function mergeAssistant(local = {},remote = {}) {
+    const recent = (a,b) => !a || (b?.updated || '') > (a.updated || '') ? b : a;
+    const value = {};
+    for (const key of ['tasks','hooks','decisions','journal','chapterGoals']) {
+      const a = local[key] || {}, b = remote[key] || {};
+      if (Object.keys(a).length || Object.keys(b).length) value[key] = Object.fromEntries(
+        [...new Set([...Object.keys(a),...Object.keys(b)])].map(id => [id,recent(a[id],b[id])]));
+    }
+    for (const key of ['habits','goal']) {
+      const row = recent(local[key],remote[key]);
+      if (row) value[key] = row;
+    }
+    return value;
   }
   function locate(data, kind, key) {
     for (const work of data.works) {
@@ -110,7 +125,7 @@
     if (!found) return;
     const index = found.list.indexOf(found.item);
     found.list.splice(index, 1);
-    data.trash.unshift({id:id(), date:now(), kind, item:found.item, parent:found.parent, index});
+    data.trash.unshift({id:id(), date:now(), kind, item:found.item, parent:found.parent, index, workId:found.work.id});
   }
   function recover(data, entry, activeWork) {
     const kind = entry.kind;
@@ -159,5 +174,5 @@
     return [t.year && t.year + '년 차', t.season, t.day && (t.dayEnd && +t.dayEnd !== +t.day ? t.day + '–' + t.dayEnd : t.day) + '일', t.slot].filter(Boolean).join(' ');
   }
   root.NovelManuscript = {seasons, slots, statuses, id, now, today, count, makePart, makeChapter, makeScene, makeWork,
-    ordered, chapters, imported, checkpoint, makeData, read, locate, move, discard, recover, timeValue, timeLabel,defaultPrefs};
+    ordered, chapters, imported, checkpoint, makeData, read, locate, move, discard, recover, timeValue, timeLabel,defaultPrefs,mergeAssistant};
 })(globalThis);

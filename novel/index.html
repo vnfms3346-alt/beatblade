@@ -5,19 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#181719">
+  <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>페르난 크로니클 · 소설 편집기</title>
   <link rel="icon" href="아이콘.svg" type="image/svg+xml">
   <link rel="stylesheet" href="화면.css">
   <link rel="stylesheet" href="폰.css">
+  <link rel="stylesheet" href="도우미.css">
   <script defer src="설정.js"></script>
 
 
   <script defer src="원고.js"></script>
   <script defer src="저장.js"></script>
   <script defer src="맞추기.js"></script>
+  <script defer src="클라우드_REST.js"></script>
+  <script defer src="클라우드_데이터.js"></script>
+  <script defer src="클라우드.js"></script>
   <script defer src="내보내기.js"></script>
   <script defer src="화면.js"></script>
+  <script defer src="도우미_점검.js"></script>
+  <script defer src="도우미_편지.js"></script>
+  <script defer src="도우미_화면.js"></script>
+  <script defer src="도우미.js"></script>
   <script defer src="편집기.js"></script>
 </head>
 <body>
@@ -35,6 +44,7 @@
       <button data-view="export">내보내기</button>
     </nav>
     <div class="top-actions">
+      <button class="quiet storage-chip" id="cloud-status" data-action="cloud" aria-live="polite" title="PC와 폰 연동">로그인 필요</button>
       <button class="quiet" id="theme" data-action="theme">밝은 테마</button>
       <button class="quiet" data-action="help" title="단축키와 도움말" aria-label="단축키와 도움말">?</button>
     </div>
@@ -42,6 +52,10 @@
 
   <div id="warning" class="warning" role="alert" hidden>
     <span id="warning-text"></span><button data-action="disk-merge-notice" id="merge-shortcut" hidden>합치기</button><button data-action="emergency">원고 JSON 받기</button><button data-action="recovery-list" id="recovery-shortcut" hidden>임시 원고 보기</button><button data-action="retry">다시 저장</button>
+  </div>
+
+  <div id="cloud-notice" class="warning cloud-notice" role="status" hidden>
+    <span>다른 기기에서 바뀐 판이 있어요.</span><button type="button" data-action="cloud-compare">비교/가져오기</button>
   </div>
 
   <main id="page" class="page" hidden></main>
@@ -89,11 +103,12 @@
       </div>
       <div class="write-foot" id="write-foot"></div>
     </section>
-    <aside class="side pane" id="side" aria-label="장면 메모와 세계 설정">
+    <aside class="side pane" id="side" aria-label="장면 메모, 세계 설정과 집필 도우미">
       <div class="phone-only phone-panel-head"><h2 id="phone-panel-title">장면 메모</h2><button data-action="phone-close">닫기</button></div>
       <div class="panel-tabs" id="side-tabs" aria-label="오른쪽 패널">
         <button data-action="panel" data-id="memo">장면 메모</button>
         <button data-action="panel" data-id="world">세계 설정</button>
+        <button data-action="panel" data-id="assistant">도우미</button>
       </div>
       <div id="side-content" class="side-content"></div>
     </aside>
@@ -121,6 +136,7 @@
   <input id="import-file" type="file" accept=".json,application/json" hidden>
   <input id="settings-file" type="file" accept=".json,application/json" hidden>
   <input id="sync-file" type="file" accept=".json,application/json" hidden>
+  <input id="ai-answer-file" type="file" accept=".json,application/json" hidden>
   <noscript>원고를 열려면 Edge에서 자바스크립트를 허용해 주세요.</noscript>
 </body>
 </html>

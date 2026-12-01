@@ -1,0 +1,70 @@
+.ai-panel{display:grid;gap:14px;min-width:0;max-width:980px;margin:0 auto}
+.ai-panel p,.ai-home p,.ai-panel pre,.ai-item strong,.ai-pair dd{overflow-wrap:anywhere}
+.ai-panel h1,.ai-panel h2,.ai-panel h3,.ai-panel h4,.ai-home h2,.ai-home h3{margin:0;line-height:1.3}
+.ai-hero{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;padding:20px;
+  background:var(--surface);border:1px solid var(--paper-line);border-radius:12px}
+.ai-hero h1{font:700 clamp(1.45rem,3vw,2.2rem)/1.25 var(--serif)}
+.ai-hero p,.ai-section-head p{color:var(--muted);margin:5px 0 0}
+.ai-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.ai-tabs button{flex:1 1 auto}
+.ai-tabs button[aria-pressed=true]{background:var(--redwash);color:var(--accent);border-color:var(--paper-line);font-weight:700}
+.ai-section-head,.ai-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;min-width:0}
+.ai-section-head h2,.ai-panel h2{font-size:1.2rem}
+.ai-section-head h2 span{font-size:.85rem;color:var(--accent);margin-left:4px}
+.ai-field{display:grid;gap:5px;width:min(420px,100%);font-size:.9rem;color:var(--muted)}
+.ai-field select{width:100%;min-width:0}
+.ai-list{display:grid;gap:8px}
+.ai-item{border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:11px;min-width:0}
+.ai-item p{margin:6px 0 9px}
+.ai-item small,.ai-goals small{color:var(--muted)}
+.ai-badge{border:1px solid var(--paper-line);border-radius:6px;color:var(--accent);padding:2px 6px;font-size:.82em}
+.ai-badge[data-ai-state=done]{color:var(--good)}
+.ai-disclosure{padding:10px;border:1px solid var(--line);border-radius:8px}
+.ai-disclosure summary{cursor:pointer}
+.ai-disclosure[open] .ai-list,.ai-hook-issues{margin-top:10px}
+.ai-flow-row{display:grid;grid-template-columns:minmax(100px,1fr) repeat(3,minmax(100px,1fr));gap:7px;align-items:center}
+.ai-flow-row .ai-flag{grid-column:1/-1;margin:0}
+.ai-scene-title{text-align:left;overflow-wrap:anywhere;white-space:normal}
+.ai-meter{display:grid;grid-template-columns:auto minmax(20px,1fr) minmax(2.3rem,auto);align-items:center;gap:6px}
+.ai-meter b{font-size:.84rem;text-align:right}
+.ai-meter progress,.ai-goals progress{width:100%;height:9px}
+.ai-meter.speech progress{accent-color:var(--good)}
+.ai-meter.tension progress,.ai-goals progress{accent-color:var(--accent)}
+.ai-cast{display:grid;gap:5px}
+.ai-cast p{margin:0 0 4px}
+.ai-cast .ai-item p{margin:5px 0}
+.ai-flag{color:var(--accent)}
+.ai-pair{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 9px;margin:8px 0}
+.ai-pair dt{color:var(--muted)}
+.ai-pair dd{margin:0}
+.ai-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0}
+.ai-compare section{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--paper);min-width:0}
+.ai-compare section:last-child{border-color:var(--paper-line)}
+.ai-compare h4{font-size:.83rem;color:var(--muted)}
+.ai-compare pre{margin:5px 0 0;white-space:pre-wrap;font:1rem/1.65 var(--serif)}
+.ai-note{border-left:2px solid var(--paper-line);padding-left:8px;color:var(--muted);white-space:pre-wrap}
+.ai-goals{display:grid;gap:5px}
+.ai-goals strong:not(:first-child){margin-top:8px}
+.ai-spaced{margin-top:12px!important}
+.ai-day{background:var(--surface);border-bottom:1px solid var(--line);padding:8px 0}
+.ai-day p{margin:5px 0;color:var(--muted)}
+.ai-day ul{margin:5px 0;padding-left:22px}
+.ai-home{margin-top:18px;display:grid;gap:10px}
+.ai-home .ai-list{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.ai-structure{min-width:0;margin:0;padding:8px;border:1px solid var(--line);border-radius:8px}
+.ai-structure legend{color:var(--muted);padding:0 4px}
+.ai-structure .pair+.pair{margin-top:8px}
+.ai-memo-checks{margin-top:9px;color:var(--muted)}
+.ai-memo-checks summary{cursor:pointer}
+.ai-memo-checks label.check{display:flex;align-items:center;gap:6px;min-height:36px;margin-top:3px}
+.ai-direct{margin-top:16px;border-top:1px solid var(--line);padding-top:9px}
+.ai-direct h3,.ai-direct p{margin:0 0 5px}
+.side-content .ai-hero{padding:12px}
+.side-content .ai-hero h1{font-size:1.4rem}
+.side-content .ai-flow-row{grid-template-columns:minmax(0,1fr)}
+.side-content .ai-tabs button{padding-inline:6px}
+@media(max-width:900px){
+  .ai-hero{padding:14px}
+  .ai-flow-row{grid-template-columns:minmax(0,1fr)}
+  .ai-panel .actions button{white-space:normal}
+}

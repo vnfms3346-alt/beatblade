@@ -4,6 +4,11 @@
   const list = value => Array.isArray(value) ? value : [];
   const first = (...values) => values.find(v => typeof v === 'string' && v.trim()) || '';
   const unique = values => [...new Set(values.filter(Boolean))];
+  function secretFields(fields, native = {}) {
+    const text = first(fields.secret,fields['비밀'],native.ending === 'hidden' ? native.body : '');
+    const keywords = unique(list(fields.secretKeywords)).filter(value => typeof value === 'string' && value.trim());
+    return text || keywords.length ? {text,keywords,reveal:first(fields.reveal,native.ending === 'hidden' ? '숨은 엔딩' : '')} : undefined;
+  }
   const label = (name, variant) => variant.startsWith(name + '_') ? variant.replaceAll('_', ' ') : name + ' ' + variant;
   const aliasesById = {
     nobnyangi: ['서브나'], hawk: ['케이트호크'], gahui: ['가희 현대판'],
@@ -40,7 +45,11 @@
         appearance: [f.features, f.hairColor && '머리 ' + f.hairColor, f.eyeColor && '눈동자 ' + f.eyeColor,
           f.eyeShape, f.species].filter(x => typeof x === 'string' && x).join(' · '),
         personality: first(c.personality, f.personality) , speech: first(f.speechStyle, f.speech),
-        voices: unique([...list(c.voice), ...list(f.voice), ...list(f.voiceExamples)]),
+        voices: unique([...list(c.voice), ...list(f.voice), ...list(f.voiceExamples), ...list(f.speech).map(row => row.text)]),
+        facts:{species:first(f.species),age:String(f.actualAge ?? f.age ?? ''),apparentAge:String(f.apparentAge ?? f.humanAge ?? ''),
+          job:first(f.occupation,f.position,f.job),originCountry:first(f.originCountry),politeness:first(f.politeness),
+          firstPerson:first(f.firstPerson,f.pronoun),speechEnding:first(f.speechEnding,f.endingHabit)},
+        secret:secretFields(f),
         relations, country: c.country || f.originCountry || '',
         images: paths([c.sourcePortraitOverride, c.portrait, c.sourcePortrait,
           ...list(artwork.get(c.artKey)), ...list(artwork.get(c.id)), ...list(f.images).map(item => item.path)]) };
@@ -52,6 +61,7 @@
       return { key: kind + ':' + x.id, id: x.id, kind, name: x.name, label: x.name, country: f.country || '',
         aliases: unique([x.name, ...list(x.aliases), ...list(f.aliases)]).filter(value => typeof value === 'string'),
         summary: first(f.summary, f.description, n.body, n.description, f.notes),
+        secret:secretFields(f,n),
         detail: unique([f.kind, f.mapPosition, f.people, f.ruler, f.rift]).filter(v => typeof v === 'string'),
         images: paths([f.map, f.image, f.portrait]) };
     }
@@ -122,6 +132,41 @@
     }
     return { byKey, people, matches, complete };
   }
-  const imageURL = value => base + value.split('/').map(encodeURIComponent).join('/');
-  root.NovelWorld = { normalize, index, imageURL, base };
+  const thumb = value => typeof value === 'string' && value.length <= 42000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value);
+  const imageURL = value => thumb(value) ? value : base + value.split('/').map(encodeURIComponent).join('/');
+  function cloudSettings(data) {
+    const pick = (row, names) => Object.fromEntries(names.split(' ').map(name => [name,
+      typeof row[name] === 'string' ? row[name] : '']));
+    const strings = row => list(row).filter(value => typeof value === 'string');
+    return {
+      entries:list(data.entries).map(row => ({
+        ...pick(row,'key id kind name variant label summary appearance personality speech country'),
+        aliases:strings(row.aliases),roles:strings(row.roles),voices:strings(row.voices),
+        relations:strings(row.relations),detail:strings(row.detail),
+        facts:pick(row.facts || {},'species age apparentAge job originCountry politeness firstPerson speechEnding'),
+        ...(row.secret ? {secret:{...pick(row.secret,'text reveal'),keywords:strings(row.secret.keywords)}} : {}),
+        images:row.kind === 'person' ? list(row.images).filter(thumb).slice(0,1) : []
+      })),
+      events:list(data.events).map(row => ({
+        ...pick(row,'id title summary pov place text'),cast:strings(row.cast),tags:strings(row.tags),
+        time:Object.fromEntries(['year','season','day','dayEnd','slot'].map(field => [field,String(row.time?.[field] ?? '')]))
+      }))
+    };
+  }
+  async function thumbnail(path, preview) {
+    const img = new Image();
+    img.src = preview || imageURL(path);
+    await img.decode();
+    const ratio = Math.min(1,160/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1,Math.round(img.naturalWidth*ratio));
+    canvas.height = Math.max(1,Math.round(img.naturalHeight*ratio));
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = '#e7ded8';
+    pen.fillRect(0,0,canvas.width,canvas.height);
+    pen.drawImage(img,0,0,canvas.width,canvas.height);
+    const encoded = canvas.toDataURL('image/jpeg',.7);
+    return thumb(encoded) ? encoded : null;
+  }
+  root.NovelWorld = { normalize, index, imageURL, base, cloudSettings, thumbnail };
 })(globalThis);

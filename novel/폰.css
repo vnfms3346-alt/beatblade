@@ -26,8 +26,12 @@
   .brand-mark{width:21px;height:23px;flex:none}
   .top-actions>[data-action=help]{display:none}
   .top-actions .quiet{padding-inline:5px;font-size:.875rem}
+  #cloud-status{padding-inline:6px;max-width:134px}
+  #cloud-status::before{display:none}
+  #cloud-notice{font-size:.875rem}
+  .cloud-compare{grid-template-columns:minmax(0,1fr)}
   #phone-nav{
-    grid-row:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;z-index:20;
+    grid-row:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;z-index:20;
     background:var(--surface);border-top:1px solid var(--line);
     padding:2px max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))
   }
