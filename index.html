@@ -1139,7 +1139,7 @@ const DIFF_KEYS=['easy','normal','hard','hell'];let DIFF='normal';try{DIFF=local
 function buildDiffs(){const box=$('diffs');box.innerHTML='';for(const k of DIFF_KEYS){const d=DIFF_INFO[k],b=document.createElement('button');b.type='button';b.className='dbtn'+(k===DIFF?' on':'');b.setAttribute('aria-pressed',String(k===DIFF));b.innerHTML=`<b>${d.name}</b><span>${d.desc}</span>`;b.onclick=()=>{DIFF=k;try{localStorage.setItem('bb_diff_surv',k)}catch(e){}buildDiffs()};box.appendChild(b)}}
 /* 1.8.8.0 배경음악: 새 BGM(녹음 트랙, 125BPM) / 기본 연주(자동 작곡). 트랙은 처음 쓸 때 assets/audio/bgm1.js(base64)를 불러와 디코드 — file://에서도 동작 */
 let BGM='track';try{BGM=localStorage.getItem('bb_bgm')||'track'}catch(e){}
-/* 1.13.0.0 게임 BGM 세 곡: 낮(기본) · 밤(135BPM, 216박 반복) · 보스전(156BPM, 200박 반복). 밤이 되면·보스가 나오면 곡과 박자(BPM)가 함께 바뀜 */const TRK={day:{bpm:128.97,beat0:.396,loop:264*60/128.97,vol:.6,file:'bgm2.js',key:'BGM_B64',buf:null,p:null,fail:0},day2:{bpm:133.3,beat0:.128,loop:336*60/133.3,vol:.56,file:'bgm_day2.js',key:'BGM_D64',buf:null,p:null,fail:0},night:{bpm:135,beat0:.036,loop:216*60/135,vol:.58,file:'bgm_night.js',key:'BGM_N64',buf:null,p:null,fail:0},boss:{bpm:156,beat0:.044,loop:200*60/156,vol:.58,file:'bgm_boss.js',key:'BGM_X64',buf:null,p:null,fail:0}};let BGMT=TRK.day;/* 1.10.0.0 새 게임 BGM: 128.97BPM, 첫 박 0.396초, 264박(약 2분 3초)을 이어서 반복 */
+/* 1.13.0.0 게임 BGM 세 곡: 낮(기본) · 밤(135BPM, 216박 반복) · 보스전(156BPM, 200박 반복). 밤이 되면·보스가 나오면 곡과 박자(BPM)가 함께 바뀜 */const TRK={day:{bpm:128.97,beat0:.396,loop:264*60/128.97,vol:.6,file:'bgm2.js',key:'BGM_B64',buf:null,p:null,fail:0},day2:{bpm:133.3,beat0:.128,loop:336*60/133.3,vol:.56,file:'bgm_day2.js',key:'BGM_D64',buf:null,p:null,fail:0},night:{bpm:135,beat0:.036,loop:216*60/135,vol:.58,file:'bgm_night.js',key:'BGM_N64',buf:null,p:null,fail:0},boss:{bpm:156,beat0:.044,loop:200*60/156,vol:.58,file:'bgm_boss.js',key:'BGM_X64',buf:null,p:null,fail:0},xmas1:{bpm:140,beat0:0,loop:256*60/140,vol:.6,file:'bgm_xmas1.js',key:'BGM_XM',buf:null,p:null,fail:0}};let BGMT=TRK.day;/* 1.10.0.0 새 게임 BGM: 128.97BPM, 첫 박 0.396초, 264박(약 2분 3초)을 이어서 반복 */
 function loadTrk(T){if(T.p)return T.p;T.p=new Promise((res,rej)=>{if(window[T.key])return res();const sc=document.createElement('script');sc.src='assets/audio/'+T.file;sc.onload=()=>res();sc.onerror=rej;document.head.appendChild(sc)})
   .then(()=>{const a=Uint8Array.from(atob(window[T.key]),c=>c.charCodeAt(0)).buffer;return new Promise((res,rej)=>ac.decodeAudioData(a,res,rej))}).then(b=>{T.buf=b;window[T.key]=null}).catch(e=>{T.fail=1;console.warn('bgm',e)});return T.p}
 function loadBgm(){return loadTrk(TRK.day)}
@@ -1527,7 +1527,7 @@ function newGame(skinId){if(!Object.hasOwn(ROSTER,skinId)||ROSTER[skinId].mon)sk
   if(G.bossSpr==='fm_abyss')preloadSpecialBoss();
   initAudio();ac.resume();titleMus(false);
   musBus=ac.createGain();musBus.gain.value=.75*MUSV;musBus.connect(master);
-  const dayK=Math.random()<.5?'day':'day2';/* 1.13.1.0 낮 곡은 판마다 두 곡 중 무작위 */BGMT=TRK[dayK];BPM=bgmOn()?BGMT.bpm:124;SPB=60/BPM;
+  const dayK=new Date().getMonth()===11&&Math.random()<.5?'xmas1':Math.random()<.5?'day':'day2';/* 1.14.x 12월엔 낮 곡 절반이 크리스마스 곡(bgm_xmas1.js, 직접 작곡한 원곡 140BPM, 256박 전체 반복) *//* 1.13.1.0 낮 곡은 판마다 두 곡 중 무작위 */BGMT=TRK[dayK];BPM=bgmOn()?BGMT.bpm:124;SPB=60/BPM;
   try{needCutLD(G.skin||G.heroId);needCutLD(G.heroId);if(G.heroId==='gaheeM')needGm();if(G.heroId==='idtrip')needBz();if(G.heroId==='marjanam')needLv();if(G.heroId==='marjanao')needBw();if(isSauris())needSau();if(G.heroId==='claude')needClPx();if(G.heroId==='violetB'||G.skin==='violetB')needTc()}catch(e){}/* 1.9.4.2 컷인 일러스트 미리 받기 */G.musStart=ac.currentTime+.15;G.dayK=dayK;G.trk=dayK;G.trk0=0;G.bus=musBus;if(bgmOn())startBgm();
   G.mode=MODE;G.bk=0;G.nextBossT=0;G.coinsRun=0;G.coinsDone=0;
   if(typeof SH!=='undefined'){SH.load();G.maxHp+=SUV('hp');G.hp=G.maxHp;G.rerolls+=SH.lv('rr');G.shopRev=SH.lv('rev');G.upAtk=1+SUV('atk');G.upSpd=1+SUV('spd');G.upXp=1+SUV('xp');G.upMag=1+SUV('mag')}
@@ -6900,7 +6900,7 @@ function showGal(){let d=$('galDlg');if(!d){d=document.createElement('dialog');d
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const gb=document.createElement('button');gb.type='button';gb.id='galBtn';gb.className='notesbtn';gb.textContent='🖼️ 일러스트';gb.onclick=()=>showGal();row.append(gb)})();
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const ab=document.createElement('button');ab.type='button';ab.id='achBtn';ab.className='notesbtn';ab.textContent='🏆 업적';ab.onclick=()=>showAch();row.append(ab);achBadge();setInterval(()=>{const o=$('titleOv');if(!document.hidden&&o&&!o.hidden)achBadge()},4000)/* 게임 중엔 안 돎 */})();
 /* 1.13.16.5 새 버전 알림: GitHub 페이지에서만, 작은 version.json을 3분마다(그리고 탭으로 돌아올 때) 확인해 이 화면보다 새 빌드가 있으면 처음 화면에 「새로고침」 띠를 띄움. 게임 중엔 안 띄우고 처음 화면으로 돌아오면 보여 줌 */
-const BUILD='20261206194321';
+const BUILD='20261206214901';
 /* 1.13.16.15 앱(PWA) · 1.13.16.16 버튼 항상 보이게: GitHub 주소면 서비스워커 등록 + 「📲 앱으로 설치」(크롬은 설치 창, 없으면 메뉴 안내, 아이폰은 Safari 공유 → 홈 화면에 추가 안내).
    카카오톡·네이버 등 앱 안 브라우저면 크롬(외부 브라우저)으로 열어 줌. Claude 페이지 등 다른 주소면 GitHub 주소를 새 창으로 열어 줌. 이미 앱으로 열었으면 버튼 없음 */
 (function(){const GH='https://vnfms3346-alt.github.io/beatblade/';const onGH=/github\.io$/.test(location.hostname);
