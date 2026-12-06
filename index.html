@@ -727,14 +727,14 @@ window.SPLASH_DONE=new Promise(res=>{const sp=document.getElementById('splash');
   img.addEventListener(vid?'loadedmetadata':'load',measure);addEventListener('resize',measure);
   if(vid){
     const key='beatblade-last-opening';
-    let opening=11;/* 2026-12-07 겨울 이벤트 오프닝11: Grok 영상 17컷(74초) + 직접 만든 크리스마스 BGM(christmas_01), 누르기 전 그림 = 4인 파티 셀카 *//* 2026-11-24 오프닝10: AI 영상 구간 없이 고해상도 원화(1280×720)로 다시 만든 판 *//* 1.14.6.23 오프닝7과 같은 구성, 봄·겨울 원화만 내그림체판(공지 폴더)으로 *//* 1.14.6.15 가희 오프닝: 봄→겨울→얼굴 5컷→겨울→대일섬→밝아짐 */ /* 1.14.6.9 가희 현대판 오프닝만 (5번 전투 오프닝은 사용자 요청으로 뺌) */
+    let opening=13;/* 2026-12-07 오프닝13: 실내 5단계(따뜻한 거실→선물→건배→담요 속 창밖→함께 사진) 25.3초, Grok 5클립 + 크리스마스 BGM·효과음 *//* 오프닝12: 눈 풍경 5단계판 *//* 2026-12-07 오프닝12: 5단계(눈 풍경→세 캐릭터 등장→트리 점등→따뜻한 클로즈업→불꽃놀이·타이틀) 24.7초, Grok 8클립 + 크리스마스 BGM *//* 오프닝11: 74초 17컷판 *//* 2026-12-07 겨울 이벤트 오프닝11: Grok 영상 17컷(74초) + 직접 만든 크리스마스 BGM(christmas_01), 누르기 전 그림 = 4인 파티 셀카 *//* 2026-11-24 오프닝10: AI 영상 구간 없이 고해상도 원화(1280×720)로 다시 만든 판 *//* 1.14.6.23 오프닝7과 같은 구성, 봄·겨울 원화만 내그림체판(공지 폴더)으로 *//* 1.14.6.15 가희 오프닝: 봄→겨울→얼굴 5컷→겨울→대일섬→밝아짐 */ /* 1.14.6.9 가희 현대판 오프닝만 (5번 전투 오프닝은 사용자 요청으로 뺌) */
     try{localStorage.setItem(key,String(opening))}catch(_){}
     const poster='assets/opening_first'+opening+'.webp?v='+(opening==6?3:1);/* 1.14.6.8 첫 화면 그림도 버전 번호(예전 그림이 저장본에서 나오지 않게) */
     if(opening>=6&&opening<=10){
       sp.style.setProperty('--sp-focus',opening>=7?'72%':'58%');
       sp.style.setProperty('--sp-focus-phone','76%');
     }
-    if(opening==11){sp.style.setProperty('--sp-focus','50%');sp.style.setProperty('--sp-focus-phone','50%');sp.dataset.vidMusic='1'}/* 오프닝11은 영상에 노래가 있어 처음 화면 음악은 끝난 뒤(fin)에만 */
+    if(opening>=11){sp.style.setProperty('--sp-focus','50%');sp.style.setProperty('--sp-focus-phone','50%');sp.dataset.vidMusic='1'}/* 오프닝11은 영상에 노래가 있어 처음 화면 음악은 끝난 뒤(fin)에만 */
     sp.style.setProperty('--sp-poster',"url('"+poster+"')");
     vid.poster=poster;
     vid.src='assets/opening'+opening+'.mp4?v='+(opening==6?3:opening==7?3:1);/* 1.14.6.16 마지막 컷 추가 *//* 1.14.6.7 가희 오프닝 같은 골목 구성으로 다시 만듦(v=2) */
@@ -6908,7 +6908,7 @@ function showGal(){let d=$('galDlg');if(!d){d=document.createElement('dialog');d
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const gb=document.createElement('button');gb.type='button';gb.id='galBtn';gb.className='notesbtn';gb.textContent='🖼️ 일러스트';gb.onclick=()=>showGal();row.append(gb)})();
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const ab=document.createElement('button');ab.type='button';ab.id='achBtn';ab.className='notesbtn';ab.textContent='🏆 업적';ab.onclick=()=>showAch();row.append(ab);achBadge();setInterval(()=>{const o=$('titleOv');if(!document.hidden&&o&&!o.hidden)achBadge()},4000)/* 게임 중엔 안 돎 */})();
 /* 1.13.16.5 새 버전 알림: GitHub 페이지에서만, 작은 version.json을 3분마다(그리고 탭으로 돌아올 때) 확인해 이 화면보다 새 빌드가 있으면 처음 화면에 「새로고침」 띠를 띄움. 게임 중엔 안 띄우고 처음 화면으로 돌아오면 보여 줌 */
-const BUILD='20261207005433';
+const BUILD='20261207014344';
 /* 1.13.16.15 앱(PWA) · 1.13.16.16 버튼 항상 보이게: GitHub 주소면 서비스워커 등록 + 「📲 앱으로 설치」(크롬은 설치 창, 없으면 메뉴 안내, 아이폰은 Safari 공유 → 홈 화면에 추가 안내).
    카카오톡·네이버 등 앱 안 브라우저면 크롬(외부 브라우저)으로 열어 줌. Claude 페이지 등 다른 주소면 GitHub 주소를 새 창으로 열어 줌. 이미 앱으로 열었으면 버튼 없음 */
 (function(){const GH='https://vnfms3346-alt.github.io/beatblade/';const onGH=/github\.io$/.test(location.hostname);
