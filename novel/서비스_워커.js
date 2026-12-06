@@ -1,6 +1,6 @@
 'use strict';
 const prefix = 'fernan-novel:' + self.registration.scope + ':';
-const cacheName = prefix + '배포-37ac7531de17b900';
+const cacheName = prefix + '배포-3a00fabf7650cc9c';
 const required = [
   './', './index.html', './manifest.webmanifest', './아이콘.svg',
   './화면.css', './폰.css', './설정.js', './예시_원고.js', './원고.js', './저장.js',

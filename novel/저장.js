@@ -164,6 +164,7 @@
     return clean || fallback;
   };
   const named = row => safe(row.title) + ' [' + row.id.replace(/[^a-z0-9]/gi, '').slice(0, 12) + ']';
+  const textCopy = (folder,name,text) => write(folder,name,'\uFEFF' + text.replace(/\r?\n/g,'\r\n'));
   const diskText = directory => fileText(directory, mainFile);
   async function diskFile(directory) {
     try { return await (await directory.getFileHandle(mainFile)).getFile(); }
@@ -212,8 +213,17 @@
             next.set(filename, scene.text);
             if (textCache.get(filename) === scene.text) continue;
             chapterDir ||= await paper.getDirectoryHandle(chapterName, {create:true});
-            await write(chapterDir, sceneName, '\uFEFF' + scene.text.replace(/\r?\n/g, '\r\n'));
+            await textCopy(chapterDir,sceneName,scene.text);
           }
+        }
+      }
+      if (data.memos.length) {
+        const memos = await directory.getDirectoryHandle('메모',{create:true});
+        for (const memo of data.memos) {
+          const name = safe(M.memoTitle(memo)) + ' [' + memo.id + '].txt';
+          const filename = '메모/' + name;
+          next.set(filename,memo.text);
+          if (textCache.get(filename) !== memo.text) await textCopy(memos,name,memo.text);
         }
       }
       return next;

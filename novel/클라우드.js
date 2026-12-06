@@ -5,7 +5,7 @@
   const sessionKey = 'cloud-session', ownerKey = 'cloud-owner', debounce = 1500;
   const authLost = error => /^(INVALID_REFRESH_TOKEN|INVALID_GRANT|USER_DISABLED|USER_NOT_FOUND|TOKEN_EXPIRED)/i.test(error.message);
   const blocked = error => [401,403,412].includes(error.status);
-  const wireOnly = ({works,trash,order}) => ({works:works || {},trash:trash || {},order:order || '[]'});
+  const wireOnly = ({works,memos,trash,order}) => ({works:works || {},memos:memos || {},trash:trash || {},order:order || '[]'});
 
   function start(ui) {
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fernan-novel-cloud') : null;
@@ -116,7 +116,7 @@
       const result = D.combine(fresh,privateData,remote.data);
       // 멈춘 작품은 끄기 전 판을 공통 조상으로 유지합니다.
       const old = D.pack(privateData,account.base,account.name);
-      return D.pack(result,{works:{...remote.wire.works,...old.works},
+      return D.pack(result,{works:{...remote.wire.works,...old.works},memos:remote.wire.memos,
         trash:{...remote.wire.trash,...old.trash}},account.name);
     }
     async function finish(account, plan, allowed) {
@@ -129,8 +129,9 @@
         (plan.allowed?.id === reviewed.id || revisions.get(reviewed.id) === reviewed.revision);
       const notice = account.ready && !alreadyReviewed && activeChange(shared,result,revisions,plan.before);
       if (notice) { view.notice = notice; return false; }
-      const changedWhileSending = !D.same(plan.before,content(shared));
-      const rebased = changedWhileSending ? S.merge(shared,result,S.manifest(plan.before),{keepLocal:ui.activeScene()}).data : result;
+      const before = {...plan.before,memos:plan.before.memos || []};
+      const changedWhileSending = !D.same(before,content(shared));
+      const rebased = changedWhileSending ? S.merge(shared,result,S.manifest(before),{keepLocal:ui.activeScene()}).data : result;
       const next = D.keepPrivateOrder(rebased,privateData,latest);
       for (const work of next.works) {
         const here = latest.works.find(row => row.id === work.id);
@@ -149,7 +150,7 @@
       return true;
     }
     function content(data) {
-      return {works:data.works,trash:data.trash};
+      return {works:data.works,memos:data.memos,trash:data.trash};
     }
     async function run(allowed) {
       await sessionFromDisk();
@@ -237,7 +238,9 @@
     function onlyRemote(remote, local) {
       const ids = new Set([...local.works.map(row => row.id),...local.trash.filter(row => row.kind === 'work').map(row => row.item.id)]);
       const trash = new Set(local.trash.map(row => row.id));
-      return {...remote,works:remote.works.filter(row => !ids.has(row.id)),trash:remote.trash.filter(row => !trash.has(row.id))};
+      const memos = new Set([...local.memos,...local.trash.filter(row => row.kind === 'memo').map(row => row.item)].map(row => row.id));
+      return {...remote,works:remote.works.filter(row => !ids.has(row.id)),memos:remote.memos.filter(row => !memos.has(row.id)),
+        trash:remote.trash.filter(row => !trash.has(row.id))};
     }
     async function sync(allowed) {
       if (stopped || view.offline) return;

@@ -6,6 +6,7 @@
   const get = id => document.getElementById(id);
   const editor = get('manuscript'), mirror = get('mirror'), paper = get('paper');
   const card = get('setting-card'), dialog = get('dialog'), page = get('page'), workspace = get('workspace');
+  const ideaPanel = get('idea-panel');
   const mobile = matchMedia('(max-width:900px)');
   const start = globalThis.NovelWorldStart || {entries:[],events:[]};
   const packageMode = document.documentElement.hasAttribute('data-package');
@@ -39,10 +40,13 @@
   let syncStatus = {}, pendingSend = null;
   let cloud, cloudDialogMode, assistantOwner = '', assistantTimer, localWorld = {data:start,source:initialWorldSource};
   const hasRecovery = () => recoveries.length + emergencyRecords.length > 0;
-  const hasManuscript = () => state.data.workspaceTouched || state.data.trash.length || state.data.works.some(w => !w.example);
+  const hasManuscript = () => state.data.workspaceTouched || state.data.memos.length || state.data.trash.length || state.data.works.some(w => !w.example);
   const syncCount = () => hasManuscript() ? S.changedCount(state.data,syncStatus.baseline) : 0;
-  const syncSummary = count => count ? '보내지 않은 변경 있음 · ' + count + '개 장면' :
+  const memoSyncCount = () => S.changedMemoCount(state.data,syncStatus.baseline);
+  const syncSummary = (count,memos) => count || memos ? '보내지 않은 변경 있음 · ' +
+    [count ? '장면 ' + count + '개' : '',memos ? '메모 ' + memos + '개' : ''].filter(Boolean).join(' · ') :
     pendingSend ? 'OneDrive 덮어쓰기 확인 대기' : 'OneDrive에서 불러오거나 보내기';
+  const ideas = {open:false,id:'',editing:false,opener:null};
   let clearingPhoneHistory = false;
   const phoneLayer = () => dialog.open || !card.hidden || state.mobileOverlay;
   function phoneHistory() {
@@ -63,6 +67,7 @@
     const covered = phone && Boolean(layer || !card.hidden);
     setShown(get('phone-scrim'),covered);
     workspace.inert = page.inert = get('top').inert = covered;
+    get('phone-nav').inert = phone && layer==='ideas';
     for (const name of ['tree','world']) {
       $('[data-action="phone-' + name + '"]').setAttribute('aria-expanded',String(layer===name));
     }
@@ -77,17 +82,20 @@
     phoneHistory();
   }
   function phoneOverlay(layer) {
+    const closingIdeas = state.mobileOverlay==='ideas' && layer!=='ideas';
     state.mobileOverlay = layer;
     if (layer) {
       editor.blur();
       if (layer==='tree') renderTree();
-      else {
+      else if (layer!=='ideas') {
         state.panel = layer==='memo' ? 'memo' : 'world';
         get('phone-panel-title').textContent = layer==='memo' ? '장면 메모' : '세계 설정';
         renderSide();
       }
     }
     updatePhoneOverlay();
+    if (layer==='ideas' || closingIdeas) renderIdeas();
+    if (closingIdeas) (ideas.opener?.isConnected ? ideas.opener : $('[data-action="phone-more"]')).focus();
   }
   window.addEventListener('popstate',() => {
     if (clearingPhoneHistory) clearingPhoneHistory = false;
@@ -120,10 +128,12 @@
     }
     if (!mobile.matches) state.mobileOverlay = '';
     updatePhoneOverlay();
+    sizeIdeas();
+    renderIdeas();
     phoneViewport();
   }
   mobile.addEventListener('change',phoneLayout);
-  window.addEventListener('resize',phoneViewport);
+  window.addEventListener('resize',() => { phoneViewport(); sizeIdeas(); });
   window.visualViewport?.addEventListener('resize',phoneViewport);
   window.visualViewport?.addEventListener('scroll',phoneViewport);
   document.addEventListener('focusin',phoneViewport);
@@ -154,10 +164,10 @@
       disk ? '브라우저 · 원고 폴더 저장됨' : diskLink ? '브라우저 저장됨 · 폴더 다시 연결' : '브라우저 자동 저장';
     get('world-status').textContent = state.source + ' · 인물 ' + state.world.people.length + '명';
     if (mobile.matches && !dirty) {
-      const count = syncCount();
-      setShown(get('phone-unsent'),Boolean(pendingSend || count));
+      const count = syncCount(), memos = memoSyncCount();
+      setShown(get('phone-unsent'),Boolean(pendingSend || count || memos));
       const summary = get('more-sync-status');
-      if (summary) summary.textContent = syncSummary(count);
+      if (summary) summary.textContent = syncSummary(count,memos);
     }
   }
   function journalDraft(found) {
@@ -357,6 +367,7 @@
     }
     const known = new Set(result.trash.map(t => t.id));
     result.trash.push(...local.trash.filter(t => !known.has(t.id)));
+    result.memos = S.mergeMemos(local,remote).memos;
     result.prefs = {...local.prefs};
     result.workspaceTouched = true;
     return result;
@@ -375,7 +386,7 @@
       await F.store('sync-backup',copy);
       if (state.data.revision !== before || dirty) throw Error('원고가 바뀌었어요. 저장을 마치고 다시 합쳐 주세요.');
       const source = hasManuscript() ? state.data : {...state.data,works:[],trash:[]};
-      const {data,conflicts} = S.merge(source,remote,base || remote.syncBase || state.data.syncBase);
+      const {data,conflicts,memoConflicts} = S.merge(source,remote,base || remote.syncBase || state.data.syncBase);
       if (!source.works.length) data.prefs = {...data.prefs,tour:true};
       const checked = S.manifest(remote);
       adoptData(data);
@@ -387,7 +398,8 @@
       await saveSyncStatus();
       status();
       closeDialog();
-      toast(conflicts ? '원고를 합쳤어요. 충돌 장면 ' + conflicts + '개를 보관했어요.' : '원고를 합쳤어요.');
+      toast('원고를 합쳤어요.' + (conflicts ? ' 충돌 장면 ' + conflicts + '개를 보관했어요.' : '') +
+        (memoConflicts ? ' 충돌 메모 ' + memoConflicts + '개를 보관했어요.' : ''));
     } finally { syncing = false; }
   }
   async function startDisk(handle, raw, remote, merge, useRemote = false, common = null) {
@@ -739,13 +751,111 @@
       if (state.mobileOverlay==='world' || state.mobileOverlay==='memo') renderSide();
     }
     updatePhoneOverlay();
+    renderIdeas();
     rememberSession();
+  }
+  const ideaFields = {'idea-title':'title','idea-text':'text','idea-work':'workId'};
+  const ideaMemo = () => M.locate(state.data,'memo',ideas.id)?.item;
+  function sizeIdeas() {
+    if (mobile.matches) return;
+    const width = get('idea-width');
+    width.max = Math.min(570,Math.floor(innerWidth*.042)*10);
+    document.body.style.setProperty('--idea-width',width.value+'px');
+  }
+  function renderIdeas() {
+    const opened = mobile.matches ? state.mobileOverlay==='ideas' : ideas.open;
+    setShown(ideaPanel,opened);
+    document.body.classList.toggle('idea-open',opened && !mobile.matches);
+    $('[data-action="idea-open"]').setAttribute('aria-expanded',String(opened));
+    if (!opened) return;
+    const memo = ideaMemo();
+    const edit = Boolean(memo) && (!mobile.matches || ideas.editing);
+    setShown(get('idea-browse'),!mobile.matches || !edit);
+    setShown(get('idea-edit'),edit);
+    const scope = get('idea-scope');
+    scope.options[1].disabled = !work();
+    if (!work()) scope.value = 'all';
+    const query = get('idea-query').value.trim().toLocaleLowerCase('ko');
+    const works = new Map(state.data.works.map(row => [row.id,row.title]));
+    const owner = id => id ? works.get(id) || '원래 작품 없음' : '공통';
+    const memos = state.data.memos.filter(row => (scope.value==='all' || row.workId===state.workId) &&
+      (!query || [row.title,row.text].some(value => value.toLocaleLowerCase('ko').includes(query))));
+    memos.sort((a,b) => Number(Boolean(b.pinned))-Number(Boolean(a.pinned)) ||
+      Date.parse(b.modifiedAt)-Date.parse(a.modifiedAt) || a.id.localeCompare(b.id));
+    const list = memos.map(row => '<button type="button" data-action="idea-select" data-id="' + e(row.id) +
+      '" aria-pressed="' + (row.id===ideas.id) + '"><strong>' + e(M.memoTitle(row)) + '</strong><small>' +
+      e((row.pinned ? '고정 · ' : '') + owner(row.workId)) + '</small></button>').join('') ||
+      '<p class="muted">' + (query ? '검색에 맞는 메모가 없어요.' : '이 목록에 메모가 없어요.') + '</p>';
+    if (ideas.listHtml !== list) {
+      const focused = document.activeElement?.matches('#idea-list button') ? document.activeElement.dataset.id : '';
+      get('idea-list').innerHTML = list;
+      ideas.listHtml = list;
+      if (focused) $(`#idea-list [data-id="${focused}"]`)?.focus({preventScroll:true});
+    }
+    if (!edit) return;
+    if (memo.workId && !works.has(memo.workId)) works.set(memo.workId,owner(memo.workId));
+    const workOptions = opt([['','공통'],...works],memo.workId || '');
+    if (ideas.workOptions !== workOptions) {
+      get('idea-work').innerHTML = workOptions;
+      ideas.workOptions = workOptions;
+    }
+    for (const [id,field] of Object.entries(ideaFields)) {
+      const input = get(id), value = memo[field] || '';
+      if (input.value !== value) input.value = value;
+    }
+    const pin = ideaPanel.querySelector('[data-action="idea-pin"]');
+    pin.setAttribute('aria-pressed',String(Boolean(memo.pinned)));
+    pin.textContent = memo.pinned ? '고정 풀기' : '고정';
+    setShown(ideaPanel.querySelector('[data-action="idea-send"]'),Boolean(state.view==='write' && scene()));
+  }
+  function openIdeas(_,trigger) {
+    if (mobile.matches ? state.mobileOverlay==='ideas' : ideas.open) return closeIdeas();
+    ideas.opener = trigger || document.activeElement;
+    ideas.editing = false;
+    closeCard();
+    if (mobile.matches) phoneOverlay('ideas');
+    else { ideas.open = true; renderIdeas(); }
+    if (mobile.matches) ideaPanel.querySelector('[data-action="idea-close"]').focus();
+    else get('idea-query').focus();
+  }
+  function closeIdeas() {
+    if (mobile.matches) return phoneOverlay('');
+    ideas.open = false;
+    renderIdeas();
+    if (ideas.opener?.checkVisibility()) ideas.opener.focus({preventScroll:true});
+  }
+  function selectIdea(id) {
+    if (!M.locate(state.data,'memo',id)) return;
+    ideas.id = id;
+    ideas.editing = true;
+    renderIdeas();
+    if (mobile.matches) ideaPanel.querySelector('[data-action="idea-list"]').focus();
+  }
+  function newIdea() {
+    const time = M.now();
+    const row = {id:M.id(),title:'',text:'',createdAt:time,modifiedAt:time};
+    if (work() && get('idea-scope').value==='work') row.workId = work().id;
+    get('idea-query').value = '';
+    state.data.memos.push(row);
+    mark();
+    selectIdea(row.id);
+    get('idea-title').focus();
+  }
+  function updateIdea(field,value) {
+    const memo = ideaMemo();
+    if (!memo || (memo[field] ?? (field==='pinned' ? false : '')) === value) return;
+    if (!value && ['pinned','workId'].includes(field)) delete memo[field];
+    else memo[field] = value;
+    memo.modifiedAt = M.now();
+    mark();
+    renderIdeas();
   }
   function morePage() {
     const count = syncCount();
     const entries = [
       ['cloud','연동','PC와 폰에서 같은 원고 쓰기'],
-      ['storage','저장과 복구',syncSummary(count)],
+      ['storage','저장과 복구',syncSummary(count,memoSyncCount())],
+      ['phone-ideas','메모장','집필 중 떠오른 생각 적기'],
       ['ai-open','도우미','점검, AI 요청과 작업 일지'],
       ['more-review','점검','등장인물, 오타 의심, 장면 순서'],
       ['more-export','내보내기','텍스트, 워드, 전자책, 연재용'],
@@ -1216,7 +1326,7 @@
   function trashDialog() {
     const rows = state.data.trash;
     showDialog('휴지통',rows.length ? '<p>복구할 항목을 고르세요. 원래 넣었던 곳이 없으면 현재 작품에서 복구합니다.</p><div class="stack">' +
-      rows.map(row => '<div class="surface actions"><span><strong>' + e(row.item.title) + '</strong><br><small>' +
+      rows.map(row => '<div class="surface actions"><span><strong>' + e(row.kind==='memo' ? M.memoTitle(row.item) : row.item.title) + '</strong><br><small>' +
         U.kindName(row.kind,work()) + ' · ' + e(longDate(row.date)) + '</small></span>' +
         btn('recover','복구',{id:row.id}) + '</div>').join('') + '</div>' : '<p class="muted">휴지통이 비어 있어요.</p>',cancel(),'trash');
   }
@@ -1373,9 +1483,11 @@
   async function applyCloud(incoming, expected, key, account) {
     return F.exclusive('브라우저',async () => {
       if (dirty || composing || state.data.revision !== expected.revision) return null;
-      const content = data => ({works:data.works,trash:data.trash});
+      const content = data => ({works:data.works,memos:data.memos,trash:data.trash});
       const changed = !NovelCloudData.same(content(incoming),content(expected));
-      const next = changed ? {...state.data,...content(incoming),savedAt:M.now(),revision:M.id(),workspaceTouched:true} : state.data;
+      const manuscript = data => ({works:data.works,trash:data.trash.filter(row => row.kind!=='memo')});
+      const next = changed ? {...state.data,...content(incoming),savedAt:M.now(),revision:M.id(),
+        workspaceTouched:state.data.workspaceTouched || !NovelCloudData.same(manuscript(incoming),manuscript(expected))} : state.data;
       const raw = changed ? JSON.stringify(next) : baseline;
       if (raw === null) return null;
       const sequence = changeSequence;
@@ -1401,6 +1513,7 @@
           renderTree();
           renderFooter();
           refreshAssistant();
+          renderIdeas();
         } else {
           rememberPosition();
           render();
@@ -1527,11 +1640,12 @@
     void refreshRecoveries().then(status);
     status();
     const hasConflicts = Boolean(localError || migrationRaw !== null);
-    const count = syncCount();
+    const count = syncCount(), memos = memoSyncCount();
     const date = syncStatus.received || syncStatus.sent;
     const sync = '<section class="surface sync-box"><h3>OneDrive 백업</h3><p>마지막으로 맞춘 시각 · ' +
       (date ? e(longDate(date)) : '기록 없음') + '</p><p>그 뒤 바뀐 장면 <strong>' + count + '개</strong>' +
-      (count || pendingSend ? ' <span class="conflict-label">보내지 않은 변경 있음</span>' : '') +
+      (memos ? ' · 메모 <strong>' + memos + '개</strong>' : '') +
+      (count || memos || pendingSend ? ' <span class="conflict-label">보내지 않은 변경 있음</span>' : '') +
       '</p><div class="actions">' + btn('sync-open','OneDrive에서 불러오기',{cls:'primary'}) +
       btn('sync-send','OneDrive로 보내기') + (externalDisk ? btn('disk-merge-notice','폰에서 바뀐 원고 합치기') : '') +
       '</div>' + (pendingSend ? '<p>OneDrive의 원고 폴더에 소설.json을 덮어쓴 뒤 완료를 눌러 주세요.</p>' +
@@ -1621,6 +1735,7 @@
     const descriptions = [
       ['Ctrl+S','지금 저장'],['Ctrl+F','지금 장면이나 이 작품 전체에서 찾기'],
       ['Ctrl+Z / Ctrl+Y','본문 되돌리기 / 다시 하기'],['Ctrl+Shift+F 또는 F11','집중 모드'],['Esc','집중 모드, 카드, 도움말 닫기'],
+      ['Alt+Shift+M','아이디어 메모장 열기 / 닫기'],
       ['Alt+1 / Alt+2','「」 / 『』 넣기'],['Alt+3 / Alt+4','… / — 넣기'],
       ['Alt+Enter','커서에 닿은 이름의 설정 카드 열기'],
       ['위·아래 화살표, Tab','자동 완성 후보 고르기와 넣기'],['Shift+Enter','자동 들여쓰기 없이 줄바꿈'],
@@ -1810,6 +1925,31 @@
     importFile:() => get('ai-answer-file').click()
   });
   const actions = {
+    'idea-open':openIdeas, 'phone-ideas':openIdeas, 'idea-close':closeIdeas, 'idea-select':selectIdea, 'idea-new':newIdea,
+    'idea-list':() => {
+      ideas.editing = false;
+      renderIdeas();
+      const selected = $(`#idea-list [data-id="${ideas.id}"]`);
+      (selected || get('idea-query')).focus();
+    },
+    'idea-pin':() => updateIdea('pinned',!ideaMemo()?.pinned),
+    'idea-delete':() => {
+      if (!ideaMemo()) return;
+      M.discard(state.data,'memo',ideas.id);
+      ideas.id = '';
+      mark({quick:true});
+      renderIdeas();
+      $('[data-action="idea-new"]').focus();
+      toast('메모를 휴지통으로 옮겼어요.');
+    },
+    'idea-trash':trashDialog,
+    'idea-send':() => {
+      const target = state.view==='write' && scene(), memo = ideaMemo();
+      if (!target || !memo?.text.trim()) return toast('붙일 메모 본문을 먼저 적어 주세요.');
+      updateMetadata({name:'notes',value:[target.notes,memo.text].filter(Boolean).join('\n\n')});
+      renderSide();
+      toast('현재 장면 메모에 붙였어요.');
+    },
     ...assistant.actions,
     'ai-jump':(id,b) => openScene(id,b.dataset.offset),
     'ai-memo':() => {
@@ -1883,7 +2023,8 @@
       const found = M.locate(state.data,row.kind,item.id);
       for (const parent of [found?.work,found?.part,found?.chapter]) if (parent) state.collapsed.delete(parent.id);
       if (!work()) state.workId = state.data.works[0]?.id || '';
-      mark({content:true,quick:true});render();trashDialog();toast('휴지통에서 복구했어요.');
+      if (row.kind==='memo') ideas.id = item.id;
+      mark({content:row.kind!=='memo',quick:true});render();trashDialog();toast('휴지통에서 복구했어요.');
     },
     theme:() => {prefs().theme = prefs().theme==='light'?'dark':'light';mark();render();},
     tree:() => {state.tree=!state.tree;if(state.tree)state.side=false;renderWriter();},
@@ -2103,6 +2244,12 @@
   document.addEventListener('input',event => {
     const input = event.target;
     if (input===editor) return;
+    if (ideaPanel.contains(input)) {
+      if (Object.hasOwn(ideaFields,input.id)) updateIdea(ideaFields[input.id],input.value);
+      else if (input.id==='idea-width') sizeIdeas();
+      else renderIdeas();
+      return;
+    }
     if (input.hasAttribute('data-meta')) updateMetadata(input);
     if (input.hasAttribute('data-pref')) {
       if (input.type==='number' && (!input.value || !input.validity.valid)) return;
@@ -2198,14 +2345,21 @@
       if (dialog.dataset.mode==='find' && key==='Enter') {event.preventDefault();inspectFind();}
       return;
     }
+    if (!control && shiftKey && altKey && event.code==='KeyM') {
+      event.preventDefault();
+      if (!event.repeat) openIdeas();
+      return;
+    }
     if (key==='Escape') {
-      if (state.focus) setFocus(false);
+      if (ideas.open && ideaPanel.contains(event.target) && !mobile.matches) closeIdeas();
+      else if (state.focus) setFocus(false);
       else if (state.card) closeCard();
       else if (state.mobileOverlay) phoneOverlay('');
       else if (!get('suggestions').hidden) hideSuggestions();
       else if (!get('voice').hidden) hideVoice();
       return;
     }
+    if (ideaPanel.contains(event.target)) return;
     if (state.view==='write' && control && shiftKey && key.toLowerCase()==='f' || state.view==='write' && key==='F11') {
       event.preventDefault();setFocus(!state.focus);return;
     }

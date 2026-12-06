@@ -6,6 +6,13 @@
 .more-menu button{text-align:left;padding:11px 13px}
 .more-menu small{display:block;margin-top:3px}
 @media(max-width:900px){
+  #idea-panel{position:fixed;inset:var(--phone-top,0px) 0 var(--phone-bottom,0px);z-index:24;border:0;
+    padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  #idea-panel .idea-width{display:none}
+  #idea-browse{flex:1}
+  #idea-edit{padding-top:0;border:0}
+  #idea-text{font-size:1rem}
   body{position:fixed;inset:var(--phone-top,0px) 0 auto;height:var(--phone-height,100dvh);font-size:16px}
   .desktop-only,#navigation,#foot,.workspace .only-narrow,.write-tools [data-action=side],
   .write-tools [data-action=undo],.write-tools [data-action=redo],.write-tools [data-action=focus]{display:none}

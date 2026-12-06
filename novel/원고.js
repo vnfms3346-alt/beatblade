@@ -56,8 +56,9 @@
     scene.versions.length = Math.min(scene.versions.length, 30);
   }
   function makeData() {
-    return {version:1, revision:id(), savedAt:now(), works:[], trash:[], prefs:{...defaultPrefs}};
+    return {version:1, revision:id(), savedAt:now(), works:[], memos:[], trash:[], prefs:{...defaultPrefs}};
   }
+  const memoTitle = memo => memo.title.trim() || memo.text.split(/\r?\n/,1)[0].trim() || '제목 없는 메모';
   function read(raw) {
     const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
     const obj = x => x && typeof x === 'object' && !Array.isArray(x);
@@ -74,14 +75,20 @@
     const part = x => item(x) && Array.isArray(x.chapters) && x.chapters.every(chapter);
     const work = x => item(x) && Array.isArray(x.parts) && x.parts.every(part) && obj(x.days) &&
       [ 'novel','serial' ].includes(x.kind) && Number.isSafeInteger(x.goal) && x.goal >= 1;
-    const kinds = {work, part, chapter, scene};
+    const memo = x => item(x) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x.id) &&
+      typeof x.text === 'string' && date(x.createdAt) && date(x.modifiedAt) &&
+      (x.workId === undefined || typeof x.workId === 'string') && (x.pinned === undefined || typeof x.pinned === 'boolean');
+    const memos = data?.memos === undefined ? [] : data.memos;
+    const kinds = {work, part, chapter, scene, memo};
     if (data?.version !== 1 || typeof data.revision !== 'string' || !date(data.savedAt) ||
       !Array.isArray(data.works) || !data.works.every(work) ||
+      !Array.isArray(memos) || !memos.every(memo) ||
       !Array.isArray(data.trash) || !data.trash.every(t => obj(t) && Object.hasOwn(kinds, t.kind) && kinds[t.kind](t.item) &&
         date(t.date) && Number.isSafeInteger(t.index) && t.index >= 0)) {
       throw Error('소설.json의 저장 형식을 확인해 주세요.');
     }
     data.prefs = {...defaultPrefs, ...data.prefs};
+    data.memos = memos;
     return data;
   }
   function mergeAssistant(local = {},remote = {}) {
@@ -99,6 +106,10 @@
     return value;
   }
   function locate(data, kind, key) {
+    if (kind === 'memo') {
+      const item = data.memos.find(row => row.id === key);
+      return item ? {item,list:data.memos} : undefined;
+    }
     for (const work of data.works) {
       if (kind === 'work' && work.id === key) return {item:work, list:data.works, work};
       for (const part of work.parts) {
@@ -132,11 +143,12 @@
     if (!found) return;
     const index = found.list.indexOf(found.item);
     found.list.splice(index, 1);
-    data.trash.unshift({id:id(), date:now(), kind, item:found.item, parent:found.parent, index, workId:found.work.id});
+    data.trash.unshift({id:id(), date:now(), kind, item:found.item, parent:found.parent, index,
+      workId:kind === 'memo' ? found.item.workId : found.work.id});
   }
   function recover(data, entry, activeWork) {
     const kind = entry.kind;
-    let destination = kind === 'work' ? data.works :
+    let destination = kind === 'memo' ? data.memos : kind === 'work' ? data.works :
       locate(data, parentOf[kind], entry.parent)?.item[childrenOf[kind]];
     if (!destination) {
       const work = activeWork || makeWork('휴지통에서 복구한 원고');
@@ -163,6 +175,7 @@
       if (next) for (const child of item[childrenOf[next]]) renew(next,child);
     }
     renew(kind,item);
+    if (kind==='memo') item.modifiedAt = now();
     if (kind==='work') {
       item.last = ids.get(item.last) || item.last;
       item.lastWritten = ids.get(item.lastWritten) || item.lastWritten;
@@ -181,5 +194,5 @@
     return [t.year && t.year + '년 차', t.season, t.day && (t.dayEnd && +t.dayEnd !== +t.day ? t.day + '–' + t.dayEnd : t.day) + '일', t.slot].filter(Boolean).join(' ');
   }
   root.NovelManuscript = {seasons, slots, statuses, id, now, today, count, makePart, makeChapter, makeScene, makeWork,
-    ordered, chapters, imported, checkpoint, makeExample, makeData, read, locate, move, discard, recover, timeValue, timeLabel,defaultPrefs,mergeAssistant};
+    ordered, chapters, imported, checkpoint, makeExample, makeData, read, locate, move, discard, recover, timeValue, timeLabel,defaultPrefs,mergeAssistant,memoTitle};
 })(globalThis);

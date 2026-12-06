@@ -45,6 +45,7 @@
       <button data-view="export">내보내기</button>
     </nav>
     <div class="top-actions">
+      <button class="quiet desktop-only" type="button" data-action="idea-open" aria-controls="idea-panel" aria-expanded="false" aria-keyshortcuts="Alt+Shift+M" title="Alt+Shift+M · 아이디어 메모장">📝 메모장</button>
       <button class="quiet storage-chip" id="cloud-status" data-action="cloud" aria-live="polite" title="PC와 폰 연동">로그인 필요</button>
       <button class="quiet" id="theme" data-action="theme">밝은 테마</button>
       <button class="quiet" data-action="help" title="단축키와 도움말" aria-label="단축키와 도움말">?</button>
@@ -114,6 +115,37 @@
       <div id="side-content" class="side-content"></div>
     </aside>
   </main>
+
+  <aside id="idea-panel" class="pane" aria-labelledby="idea-heading" hidden>
+    <header class="idea-head">
+      <h2 id="idea-heading">아이디어 메모장</h2>
+      <button type="button" data-action="idea-trash" class="quiet">휴지통</button>
+      <button type="button" data-action="idea-close" class="quiet">닫기</button>
+    </header>
+    <label class="idea-width desktop-only">너비 <input id="idea-width" type="range" min="260" max="570" step="10" value="340"></label>
+    <section id="idea-browse" aria-label="메모 목록">
+      <div class="idea-filters">
+        <input id="idea-query" type="search" aria-label="메모 검색" placeholder="제목·본문 검색">
+        <select id="idea-scope" aria-label="볼 메모"><option value="all">전체</option><option value="work">이 작품</option></select>
+      </div>
+      <div class="actions idea-new"><button type="button" class="primary" data-action="idea-new">새 메모</button></div>
+      <div id="idea-list"></div>
+    </section>
+    <section id="idea-edit" aria-label="메모 편집" hidden>
+      <button type="button" class="phone-only quiet idea-back" data-action="idea-list">← 목록</button>
+      <label for="idea-title">제목</label>
+      <input id="idea-title" type="text" placeholder="제목 없이 적어도 돼요">
+      <label for="idea-text">본문</label>
+      <textarea id="idea-text" placeholder="떠오른 생각을 적어 보세요."></textarea>
+      <label for="idea-work">작품</label>
+      <select id="idea-work"></select>
+      <div class="actions idea-actions">
+        <button type="button" data-action="idea-pin" aria-pressed="false">고정</button>
+        <button type="button" data-action="idea-delete">삭제</button>
+        <button type="button" data-action="idea-send" hidden>장면 메모로 보내기</button>
+      </div>
+    </section>
+  </aside>
 
   <footer id="foot" class="foot">
     <button id="save-status" class="storage-chip" data-action="storage" title="원고 자동 저장 및 폴더 연결" aria-live="polite">브라우저 여는 중</button>

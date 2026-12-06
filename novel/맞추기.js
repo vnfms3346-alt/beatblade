@@ -38,6 +38,7 @@
   function trashNodes(data) {
     const nodes = new Map();
     for (const row of data.trash) {
+      if (row.kind === 'memo') continue;
       for (const [id,node] of scan([row.item],row.kind,row.parent || '')) {
         if (!nodes.has(id) || Date.parse(row.date)>Date.parse(nodes.get(id).date)) nodes.set(id,{...node,date:row.date});
       }
@@ -45,13 +46,20 @@
     return nodes;
   }
   const tag = node => node ? [node.parent,node.signature] : null;
+  const memoTag = memo => digest([memo.title,memo.text,memo.createdAt,memo.workId || '',Boolean(memo.pinned)]);
+  function deletedMemos(data) {
+    return new Map(data.trash.filter(row => row.kind === 'memo')
+      .sort((a,b) => Date.parse(a.date)-Date.parse(b.date)).map(row => [row.item.id,row.item]));
+  }
   function manifest(data) {
     const nodes = scan(data.works);
     const deleted = [...trashNodes(data).keys()].filter(id => !nodes.has(id));
     return {revision:data.revision,
       nodes:Object.fromEntries([...nodes].map(([id,node]) => [id,tag(node)])),
       order:Object.fromEntries([...lists(nodes)].map(([id,rows]) => [id,rows.map(row => row.item.id)])),
-      deleted};
+      deleted,
+      memos:Object.fromEntries(data.memos.map(row => [row.id,memoTag(row)])),
+      memoDeleted:[...deletedMemos(data).keys()]};
   }
   const compare = (a,b) => a===b || same(a,b);
   const entry = (base,id) => base?.nodes && Object.hasOwn(base.nodes,id) ? base.nodes[id] : null;
@@ -96,6 +104,53 @@
       after.forEach((id,index) => { if (id !== comparable[index]) changed.add(id); });
     }
     return changed.size;
+  }
+  function changedMemoCount(data, base) {
+    const live = new Map(data.memos.map(row => [row.id,memoTag(row)]));
+    const deleted = deletedMemos(data);
+    const changed = [...live].filter(([id,tag]) => base?.memos?.[id] !== tag).length;
+    return changed + Object.keys(base?.memos || {}).filter(id => !live.has(id) && deleted.has(id)).length;
+  }
+  function memoCopy(memo, title = M.memoTitle(memo)) {
+    // 같은 충돌을 다시 합쳐도 사본 ID가 같도록 원래 ID와 보관할 판으로 UUID를 만듭니다.
+    const source = [memo.id,memoTag(memo),memo.modifiedAt];
+    const hex = digest(source) + digest([...source,'메모 충돌']);
+    const id = `${hex.slice(0,8)}-${hex.slice(8,12)}-8${hex.slice(13,16)}-8${hex.slice(17,20)}-${hex.slice(20)}`;
+    return {...memo,id,title:title + ' (충돌)'};
+  }
+  function mergeMemos(local,remote,base) {
+    const left = new Map(local.memos.map(row => [row.id,row]));
+    const right = new Map(remote.memos.map(row => [row.id,row]));
+    const leftTrash = deletedMemos(local), rightTrash = deletedMemos(remote);
+    const live = new Map();
+    const copies = new Map();
+    for (const id of new Set([...left.keys(),...right.keys()])) {
+      const a = left.get(id), b = right.get(id);
+      const origin = base?.memos && Object.hasOwn(base.memos,id) ? base.memos[id] : undefined;
+      let winner = a || b;
+      if (a && b) {
+        const mine = memoTag(a), theirs = memoTag(b);
+        const newer = Date.parse(b.modifiedAt) > Date.parse(a.modifiedAt) ? b : a;
+        if (mine === theirs) winner = newer;
+        else if (mine === origin) winner = b;
+        else if (theirs !== origin) {
+          winner = newer;
+          const copy = memoCopy(winner === a ? b : a);
+          if (!left.has(copy.id) && !right.has(copy.id) && !leftTrash.has(copy.id) && !rightTrash.has(copy.id)) copies.set(copy.id,copy);
+        }
+      } else {
+        const removed = (a ? rightTrash : leftTrash).get(id);
+        if (removed && !base?.memoDeleted?.includes(id)) {
+          const signature = memoTag(winner);
+          if (signature === origin || !origin && signature === memoTag(removed)) continue;
+          const copy = memoCopy(winner);
+          if (!left.has(copy.id) && !right.has(copy.id) && !leftTrash.has(copy.id) && !rightTrash.has(copy.id)) copies.set(copy.id,copy);
+          continue;
+        }
+      }
+      live.set(id,winner);
+    }
+    return {memos:structuredClone([...live.values(),...copies.values()]),conflicts:copies.size};
   }
   function merge(local, remote, base = remote.syncBase, {remoteRevisions = new Set(), keepLocal = ''} = {}) {
     const left = scan(local.works), right = scan(remote.works);
@@ -178,11 +233,14 @@
       return result;
     }
     const previouslyDeleted = new Set(Array.isArray(base?.deleted) ? base.deleted : []);
+    const memoMerge = mergeMemos(local,remote,base);
+    const restoredMemos = new Set(memoMerge.memos.map(row => row.id));
     const trash = [...new Map([...remote.trash,...local.trash].map(row => [row.id,row])).values()]
-      .filter(row => !previouslyDeleted.has(row.item.id) || !chosen.has(row.item.id));
-    const data = {...local,works:build(),trash:structuredClone(trash),workspaceTouched:true};
+      .filter(row => row.kind === 'memo' ? !base?.memoDeleted?.includes(row.item.id) || !restoredMemos.has(row.item.id) :
+        !previouslyDeleted.has(row.item.id) || !chosen.has(row.item.id));
+    const data = {...local,works:build(),memos:memoMerge.memos,trash:structuredClone(trash),workspaceTouched:true};
     data.syncBase = manifest(remote);
-    return {data,conflicts};
+    return {data,conflicts,memoConflicts:memoMerge.conflicts};
   }
-  root.NovelSync = {manifest,merge,changedCount};
+  root.NovelSync = {manifest,merge,mergeMemos,changedCount,changedMemoCount};
 })(globalThis);

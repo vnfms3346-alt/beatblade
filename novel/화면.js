@@ -22,7 +22,7 @@
   const chapterName = work => work?.kind === 'serial' ? '회차' : '장';
   const storyLink = () => document.documentElement.hasAttribute('data-package') ? '' :
     '<p class="padded desktop-only"><a href="../스토리보드_편집기/index.html" target="_blank" rel="noopener">스토리보드 편집기에서 열기</a></p>';
-  const kindName = (kind, work) => ({work:'작품',part:'권',chapter:chapterName(work),scene:'장면'}[kind]);
+  const kindName = (kind, work) => ({work:'작품',part:'권',chapter:chapterName(work),scene:'장면',memo:'아이디어 메모'}[kind]);
   const longDate = date => new Date(date).toLocaleString('ko-KR', {dateStyle:'medium',timeStyle:'short'});
   const progress = (today, goal) => '<progress aria-label="하루 목표 진행률" value="' + Math.min(today,goal) + '" max="' + Number(goal) + '"></progress>';
   const castOf = (scene, world) => (scene ? [...new Set([scene.pov,...scene.cast].filter(Boolean))].map(id => world.byKey.get('person:' + id) ||
