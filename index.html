@@ -642,6 +642,97 @@ html[data-reduce-motion] .pickgo button{animation:none}
 .ownedskills .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ownedskills li{display:flex;align-items:flex-end;gap:2px}
 .ownedskills .skilllevel{color:#543a23;font:700 11px/1.2 var(--f-num)}
+/* 1.14.x 크리스마스·연말 장식 */
+#titleOv.xmas{overflow-x:hidden}
+#titleOv.xmas .xmas-snow,#titleOv.xmas .xmas-garland,#titleOv.xmas .xmas-greeting{pointer-events:none}
+#titleOv.xmas:not([hidden]) .xmas-snow{display:block!important;position:fixed;inset:0;overflow:hidden;z-index:2}
+#titleOv.xmas .xmas-snow i{
+  position:absolute;top:0;left:var(--x);width:var(--size);height:var(--size);border-radius:50%;
+  background:#f2f9ff;box-shadow:0 0 4px #d7edff88;animation:xmas-fall var(--time) linear var(--delay) infinite;
+}
+#titleOv.xmas .xmas-snow i:nth-child(3n){filter:blur(1px)}
+#titleOv.xmas .xmas-snow .xmas-flake{
+  width:auto;height:auto;background:none;box-shadow:none;color:#fff;
+  font:normal var(--size)/1 sans-serif;text-shadow:0 0 5px #c7e6ff;--spin:240deg;
+}
+@keyframes xmas-fall{
+  0%{transform:translate3d(0,-24px,0) rotate(0deg);opacity:0}
+  12%,85%{opacity:var(--opacity)}
+  100%{transform:translate3d(var(--drift),100vh,0) rotate(var(--spin,0deg));opacity:0}
+}
+#titleOv.xmas:not([hidden]) .xmas-garland{
+  display:block!important;position:relative;order:-1;height:clamp(56px,7.2vw,72px);width:100%;z-index:1;
+}
+#titleOv.xmas .xmas-garland-fallback{
+  position:absolute;inset:5% 0 8%;display:flex;justify-content:space-around;align-items:center;padding-top:8px;
+  background:
+    radial-gradient(ellipse 58% 24% at 50% 21%,#fbfdff 68%,#b5d3eb 80%,transparent 84%) 0 0/14% 100% repeat-x,
+    repeating-linear-gradient(35deg,#1c513a 0 3px,#12402e 4px 8px,#286448 9px 12px,#092e23 13px 18px);
+  clip-path:polygon(0 22%,7% 9%,14% 22%,21% 9%,28% 22%,35% 9%,42% 22%,49% 9%,56% 22%,63% 9%,70% 22%,77% 9%,84% 22%,91% 9%,100% 22%,99% 61%,95% 86%,90% 73%,85% 94%,79% 73%,73% 93%,67% 74%,60% 94%,54% 76%,48% 94%,42% 74%,36% 93%,30% 73%,24% 94%,18% 74%,12% 92%,6% 74%,1% 63%);
+}
+#titleOv.xmas .xmas-garland i{
+  width:7px;height:8px;border-radius:60% 60% 50% 50%;background:currentColor;color:#ffe1a0;
+  box-shadow:0 0 7px 1px currentColor;animation:xmas-twinkle 4.8s ease-in-out infinite;
+}
+#titleOv.xmas .xmas-garland i:nth-child(even){transform:translateY(5px)}
+#titleOv.xmas .xmas-garland i:nth-child(3n+2){color:#ff796b;animation-delay:-1.6s}
+#titleOv.xmas .xmas-garland i:nth-child(3n){color:#e4f6ff;animation-delay:-3.2s}
+@keyframes xmas-twinkle{0%,100%{opacity:.65}50%{opacity:1}}
+/* 그림을 읽은 경우에만 CSS 전나무와 전구를 교체한다. */
+#titleOv.xmas .xmas-garland.xmas-art{
+  background:url('assets/ui/xmas_garland.webp?v=1') center/contain no-repeat;
+}
+#titleOv.xmas .xmas-art .xmas-garland-fallback{display:none}
+#titleOv.xmas .xmas-greeting{
+  display:block!important;position:relative;justify-self:center;box-sizing:border-box;max-width:100%;
+  margin:0;padding:7px 32px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;
+  font:700 clamp(11px,2.9vw,14px)/1.4 var(--f-title);color:#fff4d9;text-shadow:0 1px 3px #521419;
+  background:linear-gradient(#bd343c,#8d2029) center/ calc(100% - 28px) calc(100% - 2px) no-repeat,
+             linear-gradient(#efbc61,#efbc61) center/ calc(100% - 28px) 100% no-repeat,#771f28;
+  clip-path:polygon(0 14%,14px 14%,14px 0,calc(100% - 14px) 0,calc(100% - 14px) 14%,100% 14%,calc(100% - 8px) 50%,100% 86%,calc(100% - 14px) 86%,calc(100% - 14px) 100%,14px 100%,14px 86%,0 86%,8px 50%);
+}
+#titleOv.xmas .xmas-greeting::before,#titleOv.xmas .xmas-greeting::after{
+  content:"✦" / "";position:absolute;top:50%;transform:translateY(-50%);color:#ffe49b;
+}
+#titleOv.xmas .xmas-greeting::before{left:20px}
+#titleOv.xmas .xmas-greeting::after{right:20px}
+#titleOv.xmas #picks .pick{position:relative;overflow:visible}
+#titleOv.xmas #picks .pick::before{
+  content:"";position:absolute;pointer-events:none;inset:-4px 1px auto;height:8px;
+  border-radius:8px 8px 0 0;
+  background:linear-gradient(#fbfdff,#fbfdff) top/100% 4px no-repeat,
+             radial-gradient(ellipse 60% 7px at 50% 0,#fbfdff 94%,transparent 100%) top left/19px 8px repeat-x;
+  filter:drop-shadow(0 1px 1px #8eb4d5);
+}
+#titleOv.xmas #picks .pickc.selected .pick{
+  border-color:#e9b952;box-shadow:0 0 0 2px #e9b952,0 6px 15px #74332966;
+}
+#titleOv.xmas #picks .pickc.selected::after{
+  content:"🎀" / "";position:absolute;top:-10px;right:-2px;z-index:1;font:18px/1 sans-serif;pointer-events:none;
+}
+#titleOv.xmas #picks .psec{position:relative}
+#titleOv.xmas #picks .psec::before{
+  content:"";position:absolute;pointer-events:none;inset:-2px 4px auto 0;height:4px;
+  border-radius:7px 10px 55% 45%;background:#fbfdff;box-shadow:0 1px 2px #91b6d6;
+}
+#titleOv.xmas #picks .psec::after{
+  content:"";pointer-events:none;flex:0 0 17px;height:14px;
+  background:radial-gradient(circle at 50% 58%,#d7253c 0 2.5px,transparent 3px),
+             radial-gradient(ellipse at center,#216043 0 65%,transparent 70%) left center/10px 6px no-repeat,
+             radial-gradient(ellipse at center,#34865a 0 65%,transparent 70%) right top/7px 10px no-repeat;
+  transform:rotate(-20deg);
+}
+@media (width < 600px){
+  #titleOv.xmas .ttl-c{min-width:0;grid-template-columns:minmax(0,1fr)}
+  #titleOv.xmas .ttlparade{margin-inline:0}
+  #titleOv.xmas .brand{overflow-x:clip}
+  #titleOv.xmas:not([hidden]) .xmas-garland{height:34px}
+  #titleOv.xmas .xmas-snow i:nth-child(even){display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  #titleOv.xmas .xmas-snow i,#titleOv.xmas .xmas-garland i{animation:none}
+  #titleOv.xmas .xmas-snow i{top:var(--y);opacity:var(--opacity)}
+}
 </style>
 
 <div id="bootLoad" role="status" aria-live="polite"><div class="bl-title">RHYTHM BREAKERS</div><div class="bl-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p class="bl-msg">불러오는 중…</p></div>
@@ -664,11 +755,57 @@ html[data-reduce-motion] .pickgo button{animation:none}
     <button class="spbtn" id="spBtn" type="button" hidden><b id="spName">필살기</b><span id="spState">게이지 0%</span><i id="spBar"></i></button>
 
     <div class="ov" id="titleOv">
+      <div class="xmas-snow" aria-hidden="true" style="display:none">
+        <i class="xmas-flake" style="--x:3%;--y:5%;--size:12px;--time:22s;--delay:-2s;--drift:-15px;--opacity:.82">❄</i>
+        <i style="--x:32%;--y:24%;--size:4px;--time:20s;--delay:-13s;--drift:16px;--opacity:.89"></i>
+        <i style="--x:61%;--y:43%;--size:5px;--time:14s;--delay:-12s;--drift:-15px;--opacity:.75"></i>
+        <i style="--x:90%;--y:62%;--size:6px;--time:21s;--delay:-16s;--drift:16px;--opacity:.85"></i>
+        <i style="--x:22%;--y:81%;--size:7px;--time:15s;--delay:-7s;--drift:-15px;--opacity:.78"></i>
+        <i style="--x:51%;--y:7%;--size:3px;--time:22s;--delay:-17s;--drift:16px;--opacity:.82"></i>
+        <i style="--x:80%;--y:26%;--size:4px;--time:16s;--delay:-12s;--drift:-15px;--opacity:.89"></i>
+        <i style="--x:12%;--y:45%;--size:5px;--time:23s;--delay:-16s;--drift:16px;--opacity:.75"></i>
+        <i class="xmas-flake" style="--x:41%;--y:64%;--size:13px;--time:23s;--delay:-6s;--drift:-15px;--opacity:.85">❄</i>
+        <i style="--x:70%;--y:83%;--size:7px;--time:24s;--delay:-13s;--drift:16px;--opacity:.78"></i>
+        <i style="--x:2%;--y:9%;--size:3px;--time:18s;--delay:-16s;--drift:-15px;--opacity:.82"></i>
+        <i style="--x:31%;--y:28%;--size:4px;--time:25s;--delay:-8s;--drift:16px;--opacity:.89"></i>
+        <i style="--x:60%;--y:47%;--size:5px;--time:19s;--delay:-15s;--drift:-15px;--opacity:.75"></i>
+        <i style="--x:89%;--y:66%;--size:6px;--time:13s;--delay:-2s;--drift:16px;--opacity:.85"></i>
+        <i style="--x:21%;--y:85%;--size:7px;--time:20s;--delay:-12s;--drift:-15px;--opacity:.78"></i>
+        <i style="--x:50%;--y:11%;--size:3px;--time:14s;--delay:-11s;--drift:16px;--opacity:.82"></i>
+        <i class="xmas-flake" style="--x:79%;--y:30%;--size:14px;--time:24s;--delay:-2s;--drift:-15px;--opacity:.89">❄</i>
+        <i style="--x:11%;--y:49%;--size:5px;--time:15s;--delay:-7s;--drift:16px;--opacity:.75"></i>
+        <i style="--x:40%;--y:68%;--size:6px;--time:22s;--delay:-20s;--drift:-15px;--opacity:.85"></i>
+        <i style="--x:69%;--y:87%;--size:7px;--time:16s;--delay:-15s;--drift:16px;--opacity:.78"></i>
+        <i style="--x:1%;--y:13%;--size:3px;--time:23s;--delay:-12s;--drift:-15px;--opacity:.82"></i>
+        <i style="--x:30%;--y:32%;--size:4px;--time:17s;--delay:-8s;--drift:16px;--opacity:.89"></i>
+        <i style="--x:59%;--y:51%;--size:5px;--time:24s;--delay:-2s;--drift:-15px;--opacity:.75"></i>
+        <i style="--x:88%;--y:70%;--size:6px;--time:18s;--delay:-15s;--drift:16px;--opacity:.85"></i>
+        <i class="xmas-flake" style="--x:20%;--y:89%;--size:15px;--time:25s;--delay:-13s;--drift:-15px;--opacity:.78">❄</i>
+        <i style="--x:49%;--y:15%;--size:3px;--time:19s;--delay:-5s;--drift:16px;--opacity:.82"></i>
+        <i style="--x:78%;--y:34%;--size:4px;--time:13s;--delay:-2s;--drift:-15px;--opacity:.89"></i>
+        <i style="--x:10%;--y:53%;--size:5px;--time:20s;--delay:-11s;--drift:16px;--opacity:.75"></i>
+        <i style="--x:39%;--y:72%;--size:6px;--time:14s;--delay:-10s;--drift:-15px;--opacity:.85"></i>
+        <i style="--x:68%;--y:91%;--size:7px;--time:21s;--delay:-17s;--drift:16px;--opacity:.78"></i>
+        <i style="--x:0%;--y:17%;--size:3px;--time:15s;--delay:-7s;--drift:-15px;--opacity:.82"></i>
+        <i style="--x:29%;--y:36%;--size:4px;--time:22s;--delay:-3s;--drift:16px;--opacity:.89"></i>
+        <i class="xmas-flake" style="--x:58%;--y:55%;--size:16px;--time:26s;--delay:-18s;--drift:-15px;--opacity:.75">❄</i>
+        <i style="--x:87%;--y:74%;--size:6px;--time:23s;--delay:-8s;--drift:16px;--opacity:.85"></i>
+        <i style="--x:19%;--y:0%;--size:7px;--time:17s;--delay:-16s;--drift:-15px;--opacity:.78"></i>
+        <i style="--x:48%;--y:19%;--size:3px;--time:24s;--delay:-13s;--drift:16px;--opacity:.82"></i>
+        <i style="--x:77%;--y:38%;--size:4px;--time:18s;--delay:-14s;--drift:-15px;--opacity:.89"></i>
+        <i style="--x:9%;--y:57%;--size:5px;--time:25s;--delay:-18s;--drift:16px;--opacity:.75"></i>
+        <i style="--x:38%;--y:76%;--size:6px;--time:19s;--delay:-12s;--drift:-15px;--opacity:.85"></i>
+        <i style="--x:67%;--y:2%;--size:7px;--time:13s;--delay:-2s;--drift:16px;--opacity:.78"></i>
+      </div>
       <div class="panel ttl-c">
+        <div class="xmas-garland" aria-hidden="true" style="display:none">
+          <div class="xmas-garland-fallback"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
         <div class="settings" id="settings" role="group" aria-label="설정"></div>
         <h1 class="brand kr"><span class="bi" aria-hidden="true">🎵</span><span class="en"><b><i style="--i:0;--c:#ff4f9a">R</i><i style="--i:1;--c:#ff60b0">H</i><i style="--i:2;--c:#ff71c5">Y</i><i style="--i:3;--c:#f47dd9">T</i><i style="--i:4;--c:#df84ec">H</i><i style="--i:5;--c:#c98bff">M</i></b> <b><i style="--i:6;--c:#5ae0ff">B</i><i style="--i:7;--c:#68e7e7">R</i><i style="--i:8;--c:#75eed0">E</i><i style="--i:9;--c:#a0ecb2">A</i><i style="--i:10;--c:#d9e690">K</i><i style="--i:11;--c:#ffdb73">E</i><i style="--i:12;--c:#ffc55f">R</i><i style="--i:13;--c:#ffb04a">S</i></b></span><span class="bi" aria-hidden="true">⚔️</span><em>리듬 브레이커즈</em><span class="eq" aria-hidden="true"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i><i style="--k:7"></i><i style="--k:8"></i><i style="--k:9"></i><i style="--k:10"></i><i style="--k:11"></i><i style="--k:12"></i><i style="--k:13"></i><i style="--k:14"></i><i style="--k:15"></i><i style="--k:16"></i></span></h1>
         <p class="sub">숲과 천국, 전장과 지옥까지, 끝없이 몰려오는 몬스터 무리를 버텨내세요. 공격은 음악 박자에 맞춰 저절로 나가고, 적이 떨군 당근을 모으면 레벨이 올라 새 스킬을 고를 수 있어요. 날이 저물수록 적은 강해지고, 밤이 깊으면 보스가 나타나요. 스킬을 Lv5까지 키우고 짝이 맞는 기술을 더하면 전설 스킬로 각성해요.</p>
         <span class="lbl pickhd">🎮 캐릭터 선택</span><span class="picksub">CHOOSE YOUR FIGHTER</span>
+        <p class="xmas-greeting" style="display:none"></p>
         <div class="picks" id="picks"></div>
         <p class="hint">이동 <kbd>WASD</kbd> 또는 방향키 · 화면을 누르고 끌어도 이동 · 필살기 <kbd>Space</kbd> 또는 오른쪽 아래 버튼 · <kbd>Esc</kbd> 일시정지. 레벨 업 카드는 클릭하거나 <kbd>1</kbd>~<kbd>3</kbd>로 고릅니다.</p>
         <button class="exitlink" id="exitBtn" type="button">⏻ 게임 종료</button>
@@ -715,6 +852,33 @@ html[data-reduce-motion] .pickgo button{animation:none}
   <div class="keys">이동 <kbd>WASD</kbd>·방향키·드래그 · 공격은 박자에 맞춰 자동 · 필살기 <kbd>Space</kbd> · <kbd>Esc</kbd> 일시정지</div>
 </div>
 
+<script>
+/* 1.14.x 크리스마스·연말 장식 */
+(() => {
+  function isXmasSeason(date, search) {
+    const season = new URLSearchParams(search).get('season');
+    if (season === 'xmas') return true;
+    if (season === 'off') return false;
+    const month = date.getMonth();
+    return month === 11 || (month === 0 && date.getDate() <= 10);
+  }
+
+  const title = document.getElementById('titleOv');
+  const today = new Date();
+  const enabled = isXmasSeason(today, location.search);
+  title.classList.toggle('xmas', enabled);
+  if (!enabled) return;
+
+  const year = today.getFullYear() + (today.getMonth() === 0 ? 0 : 1);
+  title.querySelector('.xmas-greeting').textContent = `메리 크리스마스 · ${year} 새해 복 많이 받으세요`;
+
+  const garland = title.querySelector('.xmas-garland');
+  const art = new Image();
+  art.src = 'assets/ui/xmas_garland.webp?v=1';
+  // 파일이 없거나 그림을 읽을 수 없으면 CSS 가랜드를 계속 표시한다.
+  art.decode().then(() => garland.classList.add('xmas-art'), () => {});
+})();
+</script>
 <script>
 /* 초기 로딩 표시 숨김 (제목 화면 준비 시 호출, 실패해도 10초 뒤 자동 숨김) */
 function hideBootLoad(){const b=document.getElementById('bootLoad');if(!b||b.classList.contains('out'))return;b.classList.add('out');setTimeout(()=>{b.remove();try{window.crStart&&window.crStart()}catch(_){}},420)/* 1.14.6.2 불러오기 화면이 다 걷힌 뒤에 크레딧 시작(겹쳐 보이지 않게) */}
@@ -6908,7 +7072,7 @@ function showGal(){let d=$('galDlg');if(!d){d=document.createElement('dialog');d
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const gb=document.createElement('button');gb.type='button';gb.id='galBtn';gb.className='notesbtn';gb.textContent='🖼️ 일러스트';gb.onclick=()=>showGal();row.append(gb)})();
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const ab=document.createElement('button');ab.type='button';ab.id='achBtn';ab.className='notesbtn';ab.textContent='🏆 업적';ab.onclick=()=>showAch();row.append(ab);achBadge();setInterval(()=>{const o=$('titleOv');if(!document.hidden&&o&&!o.hidden)achBadge()},4000)/* 게임 중엔 안 돎 */})();
 /* 1.13.16.5 새 버전 알림: GitHub 페이지에서만, 작은 version.json을 3분마다(그리고 탭으로 돌아올 때) 확인해 이 화면보다 새 빌드가 있으면 처음 화면에 「새로고침」 띠를 띄움. 게임 중엔 안 띄우고 처음 화면으로 돌아오면 보여 줌 */
-const BUILD='20261207014344';
+const BUILD='20261207164647';
 /* 1.13.16.15 앱(PWA) · 1.13.16.16 버튼 항상 보이게: GitHub 주소면 서비스워커 등록 + 「📲 앱으로 설치」(크롬은 설치 창, 없으면 메뉴 안내, 아이폰은 Safari 공유 → 홈 화면에 추가 안내).
    카카오톡·네이버 등 앱 안 브라우저면 크롬(외부 브라우저)으로 열어 줌. Claude 페이지 등 다른 주소면 GitHub 주소를 새 창으로 열어 줌. 이미 앱으로 열었으면 버튼 없음 */
 (function(){const GH='https://vnfms3346-alt.github.io/beatblade/';const onGH=/github\.io$/.test(location.hostname);
