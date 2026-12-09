@@ -153,9 +153,9 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 @media (max-width:560px){.hud{grid-template-columns:1fr auto;}.hud .r{display:none}.clock{font-size:21px}.slots{display:none}}
 h1.brand{font-family:var(--f-title);font-weight:900;letter-spacing:.04em;line-height:.95}
 h1.brand em{font-weight:700;letter-spacing:.18em;font-size:.55em;display:block;margin-top:.25em}
-.beat-controls{position:absolute;right:12px;bottom:12px;display:flex;align-items:end;gap:8px;pointer-events:none}
+.beat-controls{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:34px;pointer-events:none}/* 1208 폰: 대시(자주 누름)는 맨 아래 크게, 필살기는 위로 떼어 잘못 눌림 방지 */
 .beat-controls button{pointer-events:auto}
-#dashBtn{width:52px;height:52px;border:1px solid var(--rule);border-radius:50%;background:var(--night);color:var(--paper);font:inherit;touch-action:none;cursor:pointer}
+#dashBtn{width:72px;height:72px;border:2px solid var(--rule);border-radius:50%;background:var(--night);color:var(--paper);font:inherit;font-size:16px;font-weight:700;touch-action:none;cursor:pointer}
 body.incut #dashBtn{opacity:0!important;transition:none!important}
 #grooveHud{display:block;color:#fff3d2;font-size:11px;white-space:nowrap}
 #grooveHud.on{text-shadow:0 0 8px #ffd875;color:#ffe29a}
@@ -1823,6 +1823,63 @@ function drawDashGround(x,y){
   thinRing(x,y+2*U,(20+27*approach)*U,LOWFX?1:1.7,hc(),LOWFX?.35:.68,.48);
   dash.drawRing=true;
   if(dash.level&&!beatQuiet())glow(x,y-18*U,(28+dash.level*6)*U,hc(),.24+.09*dash.level);
+}
+const beatBar={drawn:false,x:0,y:0,width:0,height:24,near:0,far:0,rects:null};
+function layoutBeatBar(rects,bottom){
+  const bar=beatBar,gap=8,y=bottom-bar.height;
+  const target=Math.min(420,W*.55);
+  let width=0,center=W/2;
+  // Find the widest clear span on this row, preferring the screen centre.
+  for(let i=-1;i<rects.length;i++){
+    if(i>=0&&(rects[i][1]>=bottom+gap||rects[i][3]<=y-gap))continue;
+    const left=i<0?gap:rects[i][2]+gap;
+    let right=W-gap;
+    for(const r of rects){
+      if(r[1]>=bottom+gap||r[3]<=y-gap||r[2]+gap<=left)continue;
+      right=Math.min(right,r[0]-gap);
+    }
+    const w=Math.min(target,right-left);
+    if(w<=0||w<width)continue;
+    const c=Math.max(left+w/2,Math.min(W/2,right-w/2));
+    if(w>width||Math.abs(c-W/2)<Math.abs(center-W/2)){width=w;center=c}
+  }
+  bar.rects=rects;bar.x=center-width/2;bar.y=y;bar.width=width;
+}
+function drawBeatBar(bossBar=false,clock){
+  const bar=beatBar;
+  if(!beatPlaying())return;
+  clock??=attackBeat();
+  if(!Number.isFinite(clock))return;
+  hudRects();
+  const bottom=H-(bossBar?62:16);
+  if(bar.rects!==HUD_BAR_RECTS||bar.y+bar.height!==bottom)layoutBeatBar(HUD_BAR_RECTS,bottom);
+  const {x,y,width,height}=bar;
+  if(width<24||y<0)return;
+  const half=(width-12)/2,cx=x+width/2,cy=y+height/2;
+  // The outer pair reaches halfway on the beat. The inner pair closes
+  // the gap in the second half of the beat, with a smooth change of speed.
+  const remaining=Math.ceil(clock)-clock;
+  const halfway=half/2,lead=Math.min(1,halfway*.1);
+  const approach=Math.min(1,remaining*2);
+  const near=(halfway-lead)*approach*approach*(3-2*approach)
+    +lead*Math.max(0,2*remaining-1);
+  const far=halfway*(1+remaining);
+  const level=grooveLevel(),dash=G.dashBeat,age=G.t-dash.labelTime;
+  const flash=!reduceMotion&&dash.label&&age>=0&&age<.2;
+  const color=flash?dash.label.color:hc();
+  ctx.save();
+  ctx.fillStyle="#14121b";ctx.beginPath();ctx.roundRect(x,y,width,height,6);ctx.fill();
+  if(!LOWFX){ctx.strokeStyle="#695d53";ctx.lineWidth=1;ctx.stroke()}
+  ctx.fillStyle="#827972";ctx.fillRect(x+6,cy-.5,width-12,1);
+  ctx.fillStyle="#fff2d8";ctx.beginPath();
+  ctx.rect(cx-near-2,cy-6,4,12);ctx.rect(cx+near-2,cy-6,4,12);
+  ctx.rect(cx-far-2,cy-5,4,10);ctx.rect(cx+far-2,cy-5,4,10);ctx.fill();
+  ctx.fillStyle=color;
+  if(!LOWFX&&level){ctx.shadowColor=color;ctx.shadowBlur=level*3}
+  const line=(flash?4:2)+level;
+  ctx.fillRect(cx-line/2,y+2,line,height-4);
+  ctx.restore();
+  bar.drawn=true;bar.half=half;bar.near=near;bar.far=far;
 }
 function drawDashFeedback(sx,sy){
   const dash=G.dashBeat;
@@ -5279,7 +5336,22 @@ function spawnTick(dt){
 }
 /* v1.7.2.0 지역 수호 몬스터: 맵의 장소(오두막·연못 등)마다 1마리, 처치하면 스킬/체력/다시 뽑기 보상 */
 const ZR={skill:{k:'skill',ic:'⬆️',n:'스킬 카드 1장'},heal:{k:'heal',ic:'❤️',n:'체력 25% 회복'},reroll:{k:'reroll',ic:'🎲',n:'다시 뽑기 +2'}},ZREW=[ZR.heal,ZR.reroll,ZR.skill,ZR.heal,ZR.reroll,ZR.heal,ZR.skill];
-let HUDR=null,HUDT=0;function hudRects(){const n=performance.now();if(HUDR&&n-HUDT<500)return HUDR;HUDT=n;const st=stageEl.getBoundingClientRect(),o=[];for(const q of ['.hud .l','#clock','.hud .r','#pzBtn','#spBtn','#dashBtn']){const e=document.querySelector(q);if(!e||e.hidden)continue;const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;o.push([r.left-st.left,r.top-st.top,r.right-st.left,r.bottom-st.top])}return HUDR=o}
+let HUDR=null,HUDT=0,HUDW=0,HUDH=0,HUD_BAR_RECTS=null;
+function hudRects(){
+  const now=performance.now();
+  if(HUDR&&HUDW===W&&HUDH===H&&now-HUDT<500)return HUDR;
+  HUDT=now;HUDW=W;HUDH=H;
+  const st=stageEl.getBoundingClientRect(),hud=[],bar=[];
+  for(const q of ['.hud .l','#clock','.hud .r','#pzBtn','#spBtn','#dashBtn','.hud']){
+    const e=document.querySelector(q);if(!e||e.hidden)continue;
+    const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;
+    const rect=[r.left-st.left,r.top-st.top,r.right-st.left,r.bottom-st.top];
+    if(q!=='.hud')hud.push(rect);
+    if(q==='.hud'||q.endsWith('Btn'))bar.push(rect);
+  }
+  HUD_BAR_RECTS=bar;
+  return HUDR=hud;
+}
 function hudAvoid(x,y,pad){for(let k=0;k<2;k++)for(const[l,t,r,b] of hudRects()){if(x>l-pad&&x<r+pad&&y>t-pad&&y<b+pad){if((t+b)/2<H/2)y=b+pad;else y=t-pad}}return[x,y]}
 function zoneHome(pl){const cand=[[0,.62],[0,-.62],[.62,0],[-.62,0],[.45,.45],[-.45,.45]];for(const[a,b]of cand){const x=pl.x+a*pl.r,y=pl.y+b*pl.r*.8;if(!FLOW)return{x,y};const cx=Math.floor(x/FG),cy=Math.floor(y/FG);if(cx>=0&&cy>=0&&cx<FLOW.FW&&cy<FLOW.FH&&!FLOW.blk[cx+cy*FLOW.FW]&&FLOW.dist[cx+cy*FLOW.FW]<1e9)return{x,y}}return{x:pl.x,y:pl.y+pl.r*.62}}
 function zoneTick(){const PL=(FOREST.places||[]).filter(p=>p.id!=='start');G.zoneT=G.zoneT||{};PL.forEach((pl,i)=>{if(G.foes.some(f=>f.zone===pl&&!f.dead))return;const due=G.zoneT[pl.id]??(18+i*4);if(G.t<due)return;G.zoneT[pl.id]=1e9;
@@ -6376,6 +6448,7 @@ const CUT_EMPTY_CLIP=new Path2D(); let FR_LAST=0;function frame(pn){
   {/* 1.8.7.5 모바일: 120Hz 화면에서도 60fps로만 그리고, 일시정지·레벨업 선택 중에는 20fps로 낮춰 발열·배터리 절약 */const idle=G&&(G.paused||G.choosing||G.over);/* 1.13.16.17 처음 화면(배경 숲만 흐름)은 폰에서 30fps, 오프닝 영상이 떠 있는 동안은 그리지 않음 */if(!G&&document.getElementById('splash'))return;const gap=idle?48:!G?(MOBILE?32:15.5):15.5;if((MOBILE||idle||!G)&&pn-FR_LAST<gap)return;FR_LAST=pn}
   const rawMs=pn-last,rdt=Math.max(0,Math.min(.05,rawMs/1000));last=pn;if(G&&!G.paused&&!G.choosing&&!G.over&&rawMs>0&&rawMs<1500)perfTick(Math.min(rawMs,120));
   ctx.setTransform(dpr,0,0,dpr,0,0);
+  beatBar.drawn=false;
   if(!G){if(MAPI.ready){const t=pn/9000;drawMapGround(FOREST.spawn[0]+Math.cos(t)*500,FOREST.spawn[1]-600+Math.sin(t)*300)}else drawGround(pn*.02,pn*.01,pn);ctx.fillStyle='rgba(16,22,29,.25)';ctx.fillRect(0,0,W,H);return}
   const live=!G.paused&&!G.over&&!G.choosing;
   if(G.cut&&live)advanceCut(G.cut,rdt,pn);
@@ -6691,6 +6764,7 @@ const CUT_EMPTY_CLIP=new Path2D(); let FR_LAST=0;function frame(pn){
   }
   {const r=Math.min(1,G.sp/100),hid=!!(G.over||G.choosing||G.paused);if(HUDC.spHid!==hid){HUDC.spHid=hid;$('spBtn').hidden=$('dashBtn').hidden=$('grooveHud').hidden=hid;HUDR=null}hT('spName',SPECIAL[G.heroId].name);hS('spBar',r);hS('spFill2',r);hC('spFill2','full',r>=1);hC('spBtn','ready',r>=1);hT('spState',r>=1?'준비됨 · Shift':`게이지 ${Math.floor(r*100)}%`)}
   if(HUDC.killsN!==G.kills){HUDC.killsN=G.kills;$('kills').textContent=G.kills.toLocaleString()}hT('beatN',Math.floor(G.attackHb/2));
+  drawBeatBar(!!BB);
 }
 const HUDC={},HUDE={};let HUDN=0;const hE=id=>HUDE[id]||(HUDE[id]=$(id));
 function hT(id,v){if(HUDC[id]!==v){HUDC[id]=v;hE(id).textContent=v}}
@@ -6737,6 +6811,13 @@ if(new URLSearchParams(location.search).has('beatCheck'))window.__BB_BEAT={
   damage(){const hp=G.hp;G.iT=0;hurtHero(1,'test');return G.hp<hp},
   clock:()=>attackBeat(),
   drawn(){return {ring:G.dashBeat.drawRing,judge:G.dashBeat.drawJudge}},
+  bar(clock){
+    if(clock!==undefined){beatBar.drawn=false;drawBeatBar(false,clock)}
+    const {drawn,x,y,width,height,half,near,far}=beatBar;
+    const r=cv.getBoundingClientRect(),sx=r.width/W,sy=r.height/H;
+    return {drawn,half,near,far,left:r.left+x*sx,top:r.top+y*sy,
+      right:r.left+(x+width)*sx,bottom:r.top+(y+height)*sy};
+  },
   screen(name){
     if(name==='title')toTitle();
     if(name==='pause')pause();
@@ -7402,7 +7483,7 @@ function showGal(){let d=$('galDlg');if(!d){d=document.createElement('dialog');d
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const gb=document.createElement('button');gb.type='button';gb.id='galBtn';gb.className='notesbtn';gb.textContent='🖼️ 일러스트';gb.onclick=()=>showGal();row.append(gb)})();
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const ab=document.createElement('button');ab.type='button';ab.id='achBtn';ab.className='notesbtn';ab.textContent='🏆 업적';ab.onclick=()=>showAch();row.append(ab);achBadge();setInterval(()=>{const o=$('titleOv');if(!document.hidden&&o&&!o.hidden)achBadge()},4000)/* 게임 중엔 안 돎 */})();
 /* 1.13.16.5 새 버전 알림: GitHub 페이지에서만, 작은 version.json을 3분마다(그리고 탭으로 돌아올 때) 확인해 이 화면보다 새 빌드가 있으면 처음 화면에 「새로고침」 띠를 띄움. 게임 중엔 안 띄우고 처음 화면으로 돌아오면 보여 줌 */
-const BUILD='20261209003541';
+const BUILD='20261209185407';
 /* 1.13.16.15 앱(PWA) · 1.13.16.16 버튼 항상 보이게: GitHub 주소면 서비스워커 등록 + 「📲 앱으로 설치」(크롬은 설치 창, 없으면 메뉴 안내, 아이폰은 Safari 공유 → 홈 화면에 추가 안내).
    카카오톡·네이버 등 앱 안 브라우저면 크롬(외부 브라우저)으로 열어 줌. Claude 페이지 등 다른 주소면 GitHub 주소를 새 창으로 열어 줌. 이미 앱으로 열었으면 버튼 없음 */
 (function(){const GH='https://vnfms3346-alt.github.io/beatblade/';const onGH=/github\.io$/.test(location.hostname);
