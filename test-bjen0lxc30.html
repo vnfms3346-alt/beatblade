@@ -3831,7 +3831,7 @@ function needKoPx(){
     if(KOPX_IMAGES[name])continue;
     const image=KOPX_IMAGES[name]=new Image();
     image.decoding='async';
-    image.src='assets/fx/kode_px_'+KOPX[name][0]+'.webp';
+    image.src='assets/fx/kode_px2_'+KOPX[name][0]+'.webp';/* 1215 세밀판: 2배 해상도(res=d[9]) */
     image.decode?.().catch(()=>{});
   }
 }
@@ -4046,21 +4046,23 @@ function kodeFragments(x,y,impact=false){
   },{k:'kodeSparks'});
 }
 function kodeWindows(sx,sy,t){
-  const p=Math.max(1,Math.round(KODE_PIX*U*dpr))/dpr;
+  /* 1215 세밀판: 2px 도트, 1px 테두리 창 + 코드 글자 5개 + 깜빡이는 커서(옛판은 4px 덩어리 상자) */
+  const p=Math.max(1,Math.round(KODE_PIX*.5*U*dpr))/dpr;
   ctx.save();
   for(let i=0;i<(LOWFX?1:3);i++){
     const x=Math.round((sx(G.x)+(LOWFX?1:i-1)*90*U)/p)*p;
-    const y=Math.round((sy(G.y)-(56+i%2*48+t*34)*U)/p)*p;
-    ctx.fillStyle=KODE_PALETTE[0];ctx.globalAlpha=.82;
-    ctx.fillRect(x-9*p,y-5*p,18*p,10*p);
-    ctx.fillStyle=KODE_PALETTE[2];ctx.globalAlpha=1;
-    ctx.fillRect(x-9*p,y-5*p,18*p,p);ctx.fillRect(x-9*p,y+4*p,18*p,p);
-    ctx.fillRect(x-9*p,y-4*p,p,8*p);ctx.fillRect(x+8*p,y-4*p,p,8*p);
-    for(let j=0;j<3;j++){
-      ctx.fillStyle=KODE_PALETTE[j===0?4:3];
-      ctx.fillRect(x+(j*2-7)*p,y-3*p,p,p);
-      kodeGlyph(ctx,x+(j-1)*5*p-p,y-p,i*3+j,p);
+    const y=Math.round((sy(G.y)-(60+i%2*48+t*34)*U)/p)*p;
+    ctx.fillStyle=KODE_PALETTE[0];ctx.globalAlpha=.45;
+    ctx.fillRect(x-16*p,y-6*p,32*p,12*p);
+    ctx.fillStyle=KODE_PALETTE[3];ctx.globalAlpha=.95;
+    ctx.fillRect(x-16*p,y-6*p,32*p,p);ctx.fillRect(x-16*p,y+5*p,32*p,p);
+    ctx.fillRect(x-16*p,y-5*p,p,10*p);ctx.fillRect(x+15*p,y-5*p,p,10*p);
+    ctx.fillStyle=KODE_PALETTE[4];ctx.fillRect(x-14*p,y-4*p,p,p);ctx.fillRect(x-12*p,y-4*p,p,p);
+    for(let j=0;j<5;j++){
+      ctx.fillStyle=KODE_PALETTE[(j+i)%3===0?4:2];
+      kodeGlyph(ctx,x+(j*5-12)*p,y-2*p,i*5+j+Math.floor(t*12),p);
     }
+    if(Math.floor(t*8)%2===0){ctx.fillStyle=KODE_PALETTE[4];ctx.fillRect(x+13*p,y-2*p,p,5*p)}
   }
   ctx.restore();
 }
@@ -4078,7 +4080,7 @@ function kodeShard(range,a,travel,speed,pierce,dmg,mark,hit){
     },
     drw(sx,sy){
       /* 픽셀 조각 시트(Lv3+ 는 남은 관통 수를 꼬리 칸으로 보여 줌). 판정 원 타일은 그 위에 그대로 */
-      if(koPxCell('shard',Math.floor(this.t*30)%8,pierce>=2?(this.pierce>=2?1:2):0,sx(range.x),sy(range.y),range.r/KODE_RANGES.shard.r,a,false,1)){this.drawn=(this.drawn|0)+1;drawKodeRange(range,sx,sy,.55)}
+      if(koPxCell('shard',Math.floor(this.t*30)%8,pierce>=2?(this.pierce>=2?1:2):0,sx(range.x),sy(range.y),range.r/KODE_RANGES.shard.r,a,false,1)){this.drawn=(this.drawn|0)+1;drawKodeRange(range,sx,sy,.12)}
       else drawKodeRange(range,sx,sy,.95);
     }});
   function collide(){
@@ -4093,14 +4095,14 @@ function kodeShard(range,a,travel,speed,pierce,dmg,mark,hit){
 }
 /* 1.14.7.21 코드 픽셀 이펙트 시트(pixelfx kode/*-hd, 2026-12-14). 그림은 장식이고 판정 경계는 위 픽셀 마스크가 그 위에 계속 그린다.
    2 world/px 시트는 범위 r 의 절반 위치에 테두리를 그렸으므로 scale=2*range.r/기본 r 로 그리면 테두리가 판정 경계와 겹친다(조각·불꽃은 1 world/px).
-   [파일, 칸 너비, 높이, 열, 줄당 장수, 기준점 x, y, fps, 줄 수] */
+   [파일(kode_px2_), 칸 너비, 높이, 열, 줄당 장수, 기준점 x, y, fps, 줄 수, res(시트 px per 옛 px)] — 1215 세밀판은 res 2 라 같은 scale 로 같은 크기·경계 */
 const KOPX={
-  slash1:['slash-hd',112,160,4,11,24,80,30],slash2:['slash-hd-t2',112,160,4,11,24,80,30],slash3:['slash-hd-t3',112,160,4,11,24,80,30],
-  thrust1:['thrust-hd',96,112,4,9,16,56,30],thrust2:['thrust-hd_t2',96,112,4,9,16,56,30],
-  shard:['shard-hd',80,32,8,8,60,16,30,3],ring:['ring-hd',176,176,4,15,88,88,30],spark:['spark-hd',48,48,6,6,24,24,30,3],
-  circleB:['circle-hd_b',192,224,5,15,96,176,15],circleF:['circle-hd_f',192,224,5,15,96,176,15],
-  scatter:['scatter-hd',176,176,4,12,88,88,15],airburst:['airburst-hd',304,304,4,12,152,152,20],
-  landB:['land-hd_back',240,240,4,11,120,120,20],landF:['land-hd_front',240,240,4,11,120,120,20],stun:['land-hd_stun',40,24,4,10,20,20,20],
+  slash1:['slash1',224,320,4,11,48,160,30,1,2],slash2:['slash2',224,320,4,11,48,160,30,1,2],slash3:['slash3',224,320,4,11,48,160,30,1,2],
+  thrust1:['thrust1',192,224,4,9,32,112,30,1,2],thrust2:['thrust2',192,224,4,9,32,112,30,1,2],
+  shard:['shard',80,32,8,8,60,16,30,3,1],ring:['ring',352,352,4,15,176,176,30,1,2],spark:['spark',48,48,6,6,24,24,30,3,1],
+  circleB:['circleB',384,448,5,15,192,352,15,1,2],circleF:['circleF',384,448,5,15,192,352,15,1,2],
+  scatter:['scatter',352,352,4,12,176,176,15,1,2],airburst:['airburst',608,608,4,12,304,304,20,1,2],
+  landB:['landB',480,480,4,11,240,240,20,1,2],landF:['landF',480,480,4,11,240,240,20,1,2],stun:['stun',40,24,4,10,20,20,20,1,1],
 };
 /* 동시에 살아 있는 시트 수 [보통, 가볍게·움직임 줄이기]. 나머지(필살기 장면)는 ult */
 const KOPX_CAP={spark:[12,4],stun:[12,4],slash:[3,2],thrust:[3,2],ring:[3,1],ult:[1,1]};
@@ -4108,10 +4110,10 @@ const KOPX_CAP={spark:[12,4],stun:[12,4],slash:[3,2],thrust:[3,2],ring:[3,1],ult
 const KOPX_FLASH={slash3:[3,5],ring:[5,6],airburst:[0,2],landB:[0,0],landF:[6,6]};
 const KOPX_IMAGES={},KOPX_DRAWN={},KOPX_DECOR=1.25;
 function koPxReady(name){const im=KOPX_IMAGES[name];return G.heroId==='kode'&&!!im&&im.complete&&im.naturalWidth>0}
-function koTileA(){return koPxReady('slash1')?.7:1}
+function koTileA(){return koPxReady('slash1')?.12:1}/* 1215: 세밀한 시트가 경계를 그리므로 4px 판정 타일은 옅게 */
 function koPxCell(name,frame,row,x,y,scale,angle,flip,alpha){
   if(!koPxReady(name))return false;
-  const d=KOPX[name],w=d[1],h=d[2],cols=d[3],px=d[5],py=d[6],s=scale*U;
+  const d=KOPX[name],w=d[1],h=d[2],cols=d[3],px=d[5],py=d[6],s=scale*U/(d[9]||1);
   if(offScr(x,y,Math.hypot(Math.max(px,w-px),Math.max(py,h-py))*s))return true;
   const fl=KOPX_FLASH[name];
   if(fl&&(reduceMotion||LOWFX)&&frame>=fl[0]&&frame<=fl[1])alpha*=.35;
@@ -6618,8 +6620,9 @@ $('retryBtn').onclick=()=>{const h=G.skin||G.heroId;stopMusic();newGame(h)};
 buildPicks(id=>{const k=KIT(id),w=WEAP[HERO[k][0]];/* 1.9.6.0 카드엔 무기 이름·체력·속도만, 자세한 건 툴팁 */return`<span class="pt">${w.ic||''} ${w.name}</span><span class="ps">❤ ${HERO[k][1]} · 👟 ${HERO[k][2]}</span>`});
 
 /* ---------- update notes popup ---------- */
-const NOTES_VER='2026-12-15-코드동작';
+const NOTES_VER='2026-12-15-코드세밀이펙트';
 const NOTES=[
+  ["12월 15일","1.14.7.22","코드의 세밀한 도트 이펙트",["코드의 베기·찌르기·코드 조각·Lv5 고리를 가는 칼날 선과 반짝이는 불티, 흩어지는 코드 글자로 새로 그렸어요. 레벨이 오를수록 하늘색 코드 줄과 메아리 호가 늘어나요.","필살기 「코드 컴파일」의 코드진·컴파일 폭발·착지 균열도 잘고 화려한 도트로 바뀌었어요. 판정 범위와 피해량은 그대로예요."]],
   ["12월 15일","1.14.7.21","코드의 새 동작",["코드가 가만히 서 있을 때 손을 두 번 흔들어요. 두 번째에는 눈을 꼭 감고 활짝 웃어요.","달리면서 팔과 다리를 번갈아 움직이고, 멈추면 다시 인사를 시작해요.","대각선으로 내려친 뒤 한 번 찔러요. 두 번의 타격과 필살기 「코드 컴파일」에 맞춰 빛 조각이 퍼져요.","체력이 다하면 무릎을 꿇고 한 손으로 버티다 옆으로 쓰러져요."]],
   ["12월 13일","1.14.7.20","코드 컴파일",["💠 코드 필살기를 새 64장 동작으로 — 떠올라 은장도 검날이 코드로 흩어졌다 공중에서 다시 짜이며 폭발, 착지하며 기절 폭발","🗡️ 코드 필살기 이름이 「코드 컴파일 · CODE COMPILE」로 바뀜"]],
   ["12월 6일","1.14.7.19","캐릭터 이름 변경",["🏷️ 캐릭터 이름 변경: 케이트호크→호크 · 진서연→타냐 · 동탄미시→카나 · 마르자나 현대판→마르나 · 노브냥이→노브나"]],
@@ -6665,7 +6668,7 @@ function showNotes(){let d=document.getElementById('notesDlg');if(!d){d=document
     d.innerHTML=`<div class="nbody">${NOTES_HTML}</div><div class="nbtns"><button type="button" class="btn" id="notesOk">확인</button></div>`;document.body.appendChild(d);
     const close=()=>{try{localStorage.setItem('bb_notes_seen',NOTES_VER)}catch(e){}d.close()};d.querySelector('#notesOk').onclick=close;d.addEventListener('cancel',()=>{try{localStorage.setItem('bb_notes_seen',NOTES_VER)}catch(e){}});d.addEventListener('click',e=>{if(e.target===d)close()})}
   if(!d.open){if(d.showModal)d.showModal();else d.setAttribute('open','')}d.querySelector('#notesOk').focus()}
-(function(){const st=document.getElementById('settings');if(st&&!document.getElementById('notesBtn')){const b=document.createElement('button');b.type='button';b.id='notesBtn';b.className='notesbtn';b.textContent='업데이트 소식 · v1.14.7.21';b.onclick=showNotes;st.insertAdjacentElement('afterend',b)}
+(function(){const st=document.getElementById('settings');if(st&&!document.getElementById('notesBtn')){const b=document.createElement('button');b.type='button';b.id='notesBtn';b.className='notesbtn';b.textContent='업데이트 소식 · v1.14.7.22';b.onclick=showNotes;st.insertAdjacentElement('afterend',b)}
   let seen='';try{seen=localStorage.getItem('bb_notes_seen')||''}catch(e){}if(!seen){try{localStorage.setItem('bb_notes_seen',NOTES_VER)}catch(e){}}else if(seen!==NOTES_VER)SPLASH_DONE.then(()=>setTimeout(showNotes,300))})();
 var PICK_SEL=null;/* var: buildPicks 가 이 줄보다 먼저 불려도 오류 없게 */
 function roPart(s){if(!s)return'(으)로';const c=s.charCodeAt(s.length-1);if(c>=0xAC00&&c<=0xD7A3){const j=(c-0xAC00)%28;return(j===0||j===8)?'로':'으로'}return'(으)로'}
@@ -8139,7 +8142,7 @@ function showGal(){let d=$('galDlg');if(!d){d=document.createElement('dialog');d
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const gb=document.createElement('button');gb.type='button';gb.id='galBtn';gb.className='notesbtn';gb.textContent='🖼️ 일러스트';gb.onclick=()=>showGal();row.append(gb)})();
 (function(){const row=document.querySelector('.topbtns');if(!row)return;const ab=document.createElement('button');ab.type='button';ab.id='achBtn';ab.className='notesbtn';ab.textContent='🏆 업적';ab.onclick=()=>showAch();row.append(ab);achBadge();setInterval(()=>{const o=$('titleOv');if(!document.hidden&&o&&!o.hidden)achBadge()},4000)/* 게임 중엔 안 돎 */})();
 /* 1.13.16.5 새 버전 알림: GitHub 페이지에서만, 작은 version.json을 3분마다(그리고 탭으로 돌아올 때) 확인해 이 화면보다 새 빌드가 있으면 처음 화면에 「새로고침」 띠를 띄움. 게임 중엔 안 띄우고 처음 화면으로 돌아오면 보여 줌 */
-const BUILD='20261215000249';
+const BUILD='20261215002129';
 /* 1.13.16.15 앱(PWA) · 1.13.16.16 버튼 항상 보이게: GitHub 주소면 서비스워커 등록 + 「📲 앱으로 설치」(크롬은 설치 창, 없으면 메뉴 안내, 아이폰은 Safari 공유 → 홈 화면에 추가 안내).
    카카오톡·네이버 등 앱 안 브라우저면 크롬(외부 브라우저)으로 열어 줌. Claude 페이지 등 다른 주소면 GitHub 주소를 새 창으로 열어 줌. 이미 앱으로 열었으면 버튼 없음 */
 (function(){const GH='https://vnfms3346-alt.github.io/beatblade/';const onGH=/github\.io$/.test(location.hostname);
